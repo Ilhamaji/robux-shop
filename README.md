@@ -53,8 +53,8 @@ Tanpa mengisi env apa pun, aplikasi jalan dalam mode demo:
 | `MIDTRANS_SERVER_KEY` | prod | Server key Midtrans. Kosong = mode demo. |
 | `MIDTRANS_IS_PRODUCTION` | prod | `true` untuk produksi. |
 | `MIDTRANS_ENABLED_PAYMENTS` | tidak | Daftar metode, pisah koma. |
-| `SUPABASE_URL` | prod | URL project Supabase. |
-| `SUPABASE_SERVICE_ROLE_KEY` | prod | Service role key. **Jangan** pakai anon key. |
+| `SUPABASE_URL` | prod | URL project Supabase (Settings → Data API → Project URL). |
+| `SUPABASE_SERVICE_ROLE_KEY` | prod | **Secret key** dari Settings → API Keys (`sb_secret_...`, atau legacy `service_role` `eyJ...`). **Jangan** pakai publishable/anon key. |
 | `ADMIN_TOKEN` | prod | Token login `/admin`. Di dev default `dev-admin`. |
 
 ## Supabase
@@ -62,7 +62,10 @@ Tanpa mengisi env apa pun, aplikasi jalan dalam mode demo:
 1. Buat project Supabase.
 2. Buka **SQL Editor**, jalankan isi [`supabase/schema.sql`](supabase/schema.sql).
 3. Isi `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` di env server.
-4. RLS aktif tanpa policy publik — tabel hanya bisa diakses lewat service role dari server.
+   - `SUPABASE_URL`: **Settings → Data API → Project URL**.
+   - `SUPABASE_SERVICE_ROLE_KEY`: **Settings → API Keys → Secret keys** → reveal & copy (`sb_secret_...`). Boleh juga legacy key `service_role` (`eyJ...`) lewat **View legacy API keys**, tapi yang baru lebih future-proof.
+   - Bukan **Publishable key** (`sb_publishable_...`): key itu untuk browser dan akan ditolak RLS.
+4. RLS aktif tanpa policy publik — tabel hanya bisa diakses lewat secret key dari server.
 
 ## Midtrans
 
