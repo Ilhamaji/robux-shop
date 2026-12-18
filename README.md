@@ -9,7 +9,7 @@ Referensi alur: Mayoblox. Desain, struktur data, dan kode ditulis ulang dari nol
 - **Daftar paket di halaman pertama** — 8 paket Robux langsung terlihat, plus jumlah custom (kelipatan 5, min. 20).
 - **Isi username saja** — tanpa password, tanpa email, tanpa nomor WhatsApp. Kontak dan komplain lewat grup WhatsApp setelah bayar.
 - **Auto-check username** — validasi ke API publik Roblox saat mengetik: akun ada, bukan banned, avatar, display name, dan umur akun. Server mengecek ulang sebelum order dibuat.
-- **Pembayaran otomatis** — Midtrans Snap: QRIS, GoPay, ShopeePay, VA bank. Metode dipilih di web, Snap hanya menampilkan metode itu, dan biaya layanannya ikut dihitung. Harga dihitung ulang di server.
+- **Pembayaran otomatis** — Midtrans Snap: QRIS (semua bank/e-wallet) atau VA bank. Metode dipilih di web, Snap hanya menampilkan metode itu, dan biaya layanannya ikut dihitung. Harga dihitung ulang di server.
 - **Status pesanan live** — halaman invoice dengan polling, timeline pembayaran → pengiriman, dan fallback sync ke API Midtrans kalau webhook telat.
 - **Grup WhatsApp setelah bayar** — CTA grup muncul begitu status `paid`.
 - **Admin ringkas** — `/admin` untuk menandai lunas, terkirim, atau batal.
@@ -91,7 +91,7 @@ Metode pembayaran dan biaya layanan diatur di [`lib/payment-options.ts`](lib/pay
 - Pembeli memilih metode di web; order menyimpan `payment_method` dan `fee_idr`.
 - Saat membuat transaksi Snap, `enabled_payments` diisi hanya metode yang dipilih, jadi halaman Midtrans tidak menawarkan metode lain.
 - Biaya layanan ditambahkan ke `gross_amount` sebagai `item_details` terpisah, sehingga total di web = total di Midtrans = nominal transfer.
-- Tarif default: QRIS 0,7%, GoPay 2%, ShopeePay 2%, VA Rp4.000. Midtrans memakai tarif berbeda untuk merchant gaming/produk digital — konfirmasi ke Midtrans lalu sesuaikan angkanya.
+- Tarif default: QRIS 0,7%, VA Rp4.000. Midtrans memakai tarif berbeda untuk merchant gaming/produk digital — konfirmasi ke Midtrans lalu sesuaikan angkanya.
 - Biaya selalu dihitung ulang di server dari `payment_method`, bukan dari nominal yang dikirim browser.
 
 `MIDTRANS_ENABLED_PAYMENTS` hanya dipakai sebagai fallback kalau order lama tidak punya `payment_method`.

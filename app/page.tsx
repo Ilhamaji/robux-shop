@@ -33,7 +33,7 @@ const faqs = [
   {
     question: "Metode pembayaran apa saja yang tersedia?",
     answer:
-      "QRIS, GoPay, ShopeePay, dan virtual account beberapa bank. Semua transaksi diproses oleh Midtrans, jadi data pembayaran tidak disimpan di situs ini.",
+      "QRIS (scan dari bank atau e-wallet apa pun) atau virtual account beberapa bank. Semua transaksi diproses oleh Midtrans, jadi data pembayaran tidak disimpan di situs ini.",
   },
 ];
 

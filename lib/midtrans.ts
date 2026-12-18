@@ -36,10 +36,10 @@ export class MidtransAuthError extends Error {
   }
 }
 
+// Fallback kalau order lama tidak punya payment_method. Sengaja tidak
+// memasukkan gopay/shopeepay: keduanya sudah tercakup QRIS dan lebih mahal.
 const DEFAULT_PAYMENTS = [
   "other_qris",
-  "gopay",
-  "shopeepay",
   "bca_va",
   "bni_va",
   "bri_va",

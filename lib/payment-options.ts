@@ -27,22 +27,6 @@ export const paymentOptions: PaymentOption[] = [
     feeFlatIdr: 0,
   },
   {
-    id: "gopay",
-    label: "GoPay",
-    hint: "Bayar lewat aplikasi Gojek",
-    snapPayments: ["gopay"],
-    feePercent: 0.02,
-    feeFlatIdr: 0,
-  },
-  {
-    id: "shopeepay",
-    label: "ShopeePay",
-    hint: "Bayar lewat aplikasi Shopee",
-    snapPayments: ["shopeepay"],
-    feePercent: 0.02,
-    feeFlatIdr: 0,
-  },
-  {
     id: "va",
     label: "Virtual account",
     hint: "BCA, BNI, BRI, Mandiri, Permata",

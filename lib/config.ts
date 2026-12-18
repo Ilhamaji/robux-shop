@@ -32,8 +32,6 @@ export const robuxPackages = [
 
 export const paymentMethods = [
   "QRIS",
-  "GoPay",
-  "ShopeePay",
   "BCA VA",
   "BNI VA",
   "BRI VA",
