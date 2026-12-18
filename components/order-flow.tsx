@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { robuxPackages, siteConfig } from "@/lib/config";
 import {
   MAX_QTY,
@@ -24,11 +25,28 @@ type CheckState =
   | { status: "ok"; user: RobloxUser }
   | { status: "error"; message: string; reason?: string };
 
-function StepHeader({ number, title, hint }: { number: string; title: string; hint: string }) {
+const formatNumber = (value: number) => new Intl.NumberFormat("id-ID").format(value);
+const spring = { type: "spring" as const, stiffness: 380, damping: 30 };
+
+function StepHeader({
+  number,
+  title,
+  hint,
+  done = false,
+}: {
+  number: string;
+  title: string;
+  hint: string;
+  done?: boolean;
+}) {
   return (
-    <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b-2 border-line pb-3">
-      <span className="font-mono text-xs font-bold tracking-[0.18em] text-ink-soft">
-        {number}
+    <div className="mb-4 flex items-center gap-3 border-b-2 border-line pb-3">
+      <span
+        className={`grid h-7 w-7 shrink-0 place-items-center border-2 border-line font-mono text-[11px] font-bold transition-colors duration-300 ${
+          done ? "bg-acid text-ink" : "bg-paper text-ink-soft"
+        }`}
+      >
+        {done ? "✓" : number}
       </span>
       <h2 className="text-lg font-bold tracking-tight">{title}</h2>
       <span className="ml-auto hidden font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft sm:block">
@@ -40,6 +58,7 @@ function StepHeader({ number, title, hint }: { number: string; title: string; hi
 
 export function OrderFlow() {
   const searchParams = useSearchParams();
+  const reduce = useReducedMotion();
   const amountParam = Number(searchParams.get("amount"));
   const initialAmount =
     Number.isFinite(amountParam) && amountParam > 0
@@ -114,6 +133,14 @@ export function OrderFlow() {
     return Number.isNaN(year) ? null : year;
   }, [check]);
 
+  const fadeUp = reduce
+    ? {}
+    : {
+        initial: { opacity: 0, y: 12 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] as const },
+      };
+
   function selectPackage(value: number) {
     setPackageAmount(normalizeRobuxAmount(value));
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
@@ -180,20 +207,29 @@ export function OrderFlow() {
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {robuxPackages.map((pack) => {
+          {robuxPackages.map((pack, index) => {
             const active = packageAmount === pack.amount;
             return (
-              <button
+              <motion.button
                 key={pack.amount}
                 type="button"
                 onClick={() => selectPackage(pack.amount)}
                 aria-pressed={active}
-                className={`relative flex flex-col border-2 border-line p-4 text-left transition-[transform,background-color,color] duration-150 hover:-translate-y-0.5 ${
+                initial={reduce ? false : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.35,
+                  delay: Math.min(index * 0.045, 0.3),
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                whileHover={reduce ? undefined : { y: -3 }}
+                whileTap={reduce ? undefined : { scale: 0.985 }}
+                className={`card-select relative flex flex-col border-2 border-line p-4 text-left ${
                   active
-                    ? "bg-ink text-paper shadow-[4px_4px_0_0_var(--color-acid)]"
+                    ? "bg-ink text-paper shadow-[6px_6px_0_0_var(--color-acid)]"
                     : pack.highlight
-                      ? "bg-acid hover:bg-acid-deep"
-                      : "bg-surface hover:bg-acid/40"
+                      ? "bg-acid shadow-[4px_4px_0_0_var(--color-line)] hover:bg-acid-deep"
+                      : "bg-surface shadow-[4px_4px_0_0_rgba(20,23,26,0.12)] hover:bg-acid/40"
                 }`}
               >
                 {pack.highlight && !active && (
@@ -209,7 +245,7 @@ export function OrderFlow() {
                   Paket
                 </span>
                 <span className="mt-1 font-mono text-2xl font-black tracking-tight sm:text-3xl">
-                  {new Intl.NumberFormat("id-ID").format(pack.amount)}
+                  {formatNumber(pack.amount)}
                 </span>
                 <span className="text-xs font-bold">Robux</span>
                 <span className="mt-3 text-sm font-bold">
@@ -222,12 +258,21 @@ export function OrderFlow() {
                 >
                   {pricePerRobux(pack.amount)} / R$
                 </span>
-                {active && quantityValid && quantity > 1 && (
-                  <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-acid">
-                    × {quantity} = {formatIdr(price)}
-                  </span>
-                )}
-              </button>
+                <AnimatePresence initial={false}>
+                  {active && quantityValid && quantity > 1 && (
+                    <motion.span
+                      key="qty-total"
+                      initial={reduce ? false : { opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden font-mono text-[10px] uppercase tracking-[0.08em] text-acid md:mt-1"
+                    >
+                      × {quantity} = {formatIdr(price)}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.button>
             );
           })}
         </div>
@@ -241,7 +286,7 @@ export function OrderFlow() {
               <button
                 type="button"
                 onClick={() => changeQuantity(-1)}
-                className="btn btn-ghost w-11 shrink-0 px-0"
+                className="btn btn-ghost w-11 shrink-0 px-0 text-base"
                 aria-label="Kurangi jumlah beli"
               >
                 &minus;
@@ -264,7 +309,7 @@ export function OrderFlow() {
               <button
                 type="button"
                 onClick={() => changeQuantity(1)}
-                className="btn btn-ghost w-11 shrink-0 px-0"
+                className="btn btn-ghost w-11 shrink-0 px-0 text-base"
                 aria-label="Tambah jumlah beli"
               >
                 +
@@ -274,12 +319,11 @@ export function OrderFlow() {
 
           <p id="quantity-help" className="text-xs leading-relaxed text-ink-soft">
             <span className={quantityValid ? "" : "font-semibold text-danger"}>
-              Paket {new Intl.NumberFormat("id-ID").format(packageAmount)} R$
-              dikali jumlah beli (1–{MAX_QTY}).
+              Paket {formatNumber(packageAmount)} R$ dikali jumlah beli (1–{MAX_QTY}).
             </span>
             <span className="mt-1 block font-mono text-[11px] text-ink">
               {amountValid
-                ? `${new Intl.NumberFormat("id-ID").format(quantity)} × ${new Intl.NumberFormat("id-ID").format(packageAmount)} R$ = ${new Intl.NumberFormat("id-ID").format(amount)} R$ · ${formatIdr(price)}`
+                ? `${formatNumber(quantity)} × ${formatNumber(packageAmount)} R$ = ${formatNumber(amount)} R$ · ${formatIdr(price)}`
                 : "—"}
             </span>
           </p>
@@ -294,7 +338,12 @@ export function OrderFlow() {
       >
         <div className="space-y-4">
           <section className="panel p-5 sm:p-6">
-            <StepHeader number="01" title="Cek username Roblox" hint="Tanpa password" />
+            <StepHeader
+              number="01"
+              title="Cek username Roblox"
+              hint="Tanpa password"
+              done={check.status === "ok"}
+            />
 
             <label htmlFor="username" className="field-label">
               Username Roblox
@@ -323,71 +372,93 @@ export function OrderFlow() {
             </p>
 
             <div className="mt-3" aria-live="polite">
-              {check.status === "checking" && (
-                <p className="flex items-center gap-2 border-2 border-line bg-paper px-3 py-2 text-sm">
-                  <span aria-hidden="true" className="h-2 w-2 animate-pulse bg-ink" />
-                  Mengecek ke sistem Roblox&hellip;
-                </p>
-              )}
-
-              {check.status === "ok" && (
-                <div className="flex items-center gap-3 border-2 border-line bg-acid px-3 py-2.5">
-                  {check.user.avatarUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={check.user.avatarUrl}
-                      alt={`Avatar ${check.user.name}`}
-                      width={40}
-                      height={40}
-                      className="h-10 w-10 border-2 border-line bg-surface"
-                      referrerPolicy="no-referrer"
+              <AnimatePresence mode="wait" initial={false}>
+                {check.status === "checking" && (
+                  <motion.p
+                    key="checking"
+                    {...fadeUp}
+                    className="flex items-center gap-2 border-2 border-line bg-paper px-3 py-2 text-sm"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 animate-pulse bg-ink"
                     />
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold">
-                      {check.user.displayName}
-                      <span className="ml-1 font-mono text-xs font-normal text-ink-soft">
-                        @{check.user.name}
-                      </span>
-                    </p>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.1em]">
-                      Akun ditemukan
-                      {accountYear ? ` · sejak ${accountYear}` : ""}
-                      {check.user.hasVerifiedBadge ? " · verified" : ""}
-                    </p>
-                  </div>
-                  <span className="stamp ml-auto hidden text-success sm:block">OK</span>
-                </div>
-              )}
+                    Mengecek ke sistem Roblox&hellip;
+                  </motion.p>
+                )}
 
-              {check.status === "error" && (
-                <div
-                  className={`border-2 px-3 py-2.5 text-sm ${
-                    check.reason === "unavailable"
-                      ? "border-line bg-paper text-ink"
-                      : "border-danger bg-danger/5 text-danger"
-                  }`}
-                >
-                  <p>{check.message}</p>
-                  {check.reason === "unavailable" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCheck({ status: "checking" });
-                        setAttempt((value) => value + 1);
-                      }}
-                      className="btn btn-ghost btn-sm mt-2"
-                    >
-                      Coba cek lagi
-                    </button>
-                  )}
-                </div>
-              )}
+                {check.status === "ok" && (
+                  <motion.div
+                    key="ok"
+                    {...fadeUp}
+                    className="flex items-center gap-3 border-2 border-line bg-acid px-3 py-2.5"
+                  >
+                    {check.user.avatarUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={check.user.avatarUrl}
+                        alt={`Avatar ${check.user.name}`}
+                        width={40}
+                        height={40}
+                        className="h-10 w-10 border-2 border-line bg-surface"
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold">
+                        {check.user.displayName}
+                        <span className="ml-1 font-mono text-xs font-normal text-ink-soft">
+                          @{check.user.name}
+                        </span>
+                      </p>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em]">
+                        Akun ditemukan
+                        {accountYear ? ` · sejak ${accountYear}` : ""}
+                        {check.user.hasVerifiedBadge ? " · verified" : ""}
+                      </p>
+                    </div>
+                    <span className="stamp ml-auto hidden text-success sm:block">
+                      OK
+                    </span>
+                  </motion.div>
+                )}
+
+                {check.status === "error" && (
+                  <motion.div
+                    key="error"
+                    {...fadeUp}
+                    className={`border-2 px-3 py-2.5 text-sm ${
+                      check.reason === "unavailable"
+                        ? "border-line bg-paper text-ink"
+                        : "border-danger bg-danger/5 text-danger"
+                    }`}
+                  >
+                    <p>{check.message}</p>
+                    {check.reason === "unavailable" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCheck({ status: "checking" });
+                          setAttempt((value) => value + 1);
+                        }}
+                        className="btn btn-ghost btn-sm mt-2"
+                      >
+                        Coba cek lagi
+                      </button>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </section>
 
           <section className="panel p-5 sm:p-6">
-            <StepHeader number="02" title="Pembayaran" hint="Otomatis lewat Midtrans" />
+            <StepHeader
+              number="02"
+              title="Pembayaran"
+              hint="Otomatis lewat Midtrans"
+              done={Boolean(method)}
+            />
 
             <fieldset>
               <legend className="field-label">Metode pembayaran</legend>
@@ -401,8 +472,10 @@ export function OrderFlow() {
                   return (
                     <label
                       key={option.id}
-                      className={`flex cursor-pointer items-start gap-2.5 border-2 border-line p-3 transition-colors ${
-                        active ? "bg-acid" : "bg-paper hover:bg-acid/30"
+                      className={`card-select relative flex cursor-pointer items-start gap-2.5 border-2 border-line p-3 ${
+                        active
+                          ? "bg-acid shadow-[4px_4px_0_0_var(--color-line)]"
+                          : "bg-paper hover:bg-acid/30"
                       }`}
                     >
                       <input
@@ -455,22 +528,28 @@ export function OrderFlow() {
               </span>
             </label>
 
-            {formError && (
-              <p
-                role="alert"
-                className="mt-4 border-2 border-danger bg-danger/5 px-3 py-2 text-sm text-danger"
-              >
-                {formError}
-              </p>
-            )}
+            <AnimatePresence initial={false}>
+              {formError && (
+                <motion.p
+                  key="form-error"
+                  role="alert"
+                  {...fadeUp}
+                  className="mt-4 border-2 border-danger bg-danger/5 px-3 py-2 text-sm text-danger"
+                >
+                  {formError}
+                </motion.p>
+              )}
+            </AnimatePresence>
 
-            <button
+            <motion.button
               type="submit"
               disabled={!canSubmit}
+              whileHover={canSubmit && !reduce ? { y: -2 } : undefined}
+              whileTap={canSubmit && !reduce ? { scale: 0.985 } : undefined}
               className="btn btn-primary mt-4 w-full"
             >
               {submitting ? "Membuat pembayaran…" : `Bayar ${formatIdr(total)}`}
-            </button>
+            </motion.button>
 
             <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-soft">
               Pembayaran aman lewat Midtrans. Link grup WhatsApp langsung muncul
@@ -491,24 +570,18 @@ export function OrderFlow() {
             <dl className="mt-4 space-y-2.5 font-mono text-[13px]">
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-ink-soft">Paket</dt>
-                <dd className="font-bold">
-                  {new Intl.NumberFormat("id-ID").format(packageAmount)} R$
-                </dd>
+                <dd className="font-bold">{formatNumber(packageAmount)} R$</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-ink-soft">Jumlah beli</dt>
                 <dd className="font-bold">
-                  {quantityValid
-                    ? `× ${new Intl.NumberFormat("id-ID").format(quantity)}`
-                    : "—"}
+                  {quantityValid ? `× ${formatNumber(quantity)}` : "—"}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-ink-soft">Total Robux</dt>
                 <dd className="font-bold">
-                  {amountValid
-                    ? `${new Intl.NumberFormat("id-ID").format(amount)} R$`
-                    : "—"}
+                  {amountValid ? `${formatNumber(amount)} R$` : "—"}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">

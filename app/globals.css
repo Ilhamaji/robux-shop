@@ -4,17 +4,24 @@
   --color-paper: #f1f2ea;
   --color-surface: #fffefa;
   --color-ink: #14171a;
-  --color-ink-soft: #525951;
+  --color-ink-soft: #4c534c;
   --color-line: #14171a;
   --color-acid: #c6f24e;
   --color-acid-deep: #a9d92f;
   --color-danger: #bb3527;
   --color-success: #12643c;
 
+  /* Nuansa lembut untuk panel kaca dan latar */
+  --color-paper-deep: #e8e9de;
+  --color-surface-soft: #f7f7f1;
+  --color-success-soft: #e7f3ec;
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
   --radius-none: 0px;
+
+  --ease-sleek: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root {
@@ -67,14 +74,19 @@
     text-decoration: none;
     cursor: pointer;
     transition:
-      transform 120ms ease,
-      box-shadow 120ms ease,
-      background-color 120ms ease;
+      transform 180ms var(--ease-sleek),
+      box-shadow 180ms var(--ease-sleek),
+      background-color 180ms var(--ease-sleek),
+      color 180ms var(--ease-sleek);
   }
 
   .btn:disabled {
     cursor: not-allowed;
     opacity: 0.55;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
   }
 
   .btn-primary {
@@ -84,7 +96,8 @@
   }
 
   .btn-primary:hover:not(:disabled) {
-    box-shadow: 6px 6px 0 0 var(--color-acid);
+    background-color: #1e2226;
+    box-shadow: 7px 7px 0 0 var(--color-acid);
     transform: translate(-2px, -2px);
   }
 
@@ -101,7 +114,7 @@
 
   .btn-acid:hover:not(:disabled) {
     background-color: var(--color-acid-deep);
-    box-shadow: 6px 6px 0 0 var(--color-ink);
+    box-shadow: 7px 7px 0 0 var(--color-ink);
     transform: translate(-2px, -2px);
   }
 
@@ -195,14 +208,34 @@
   }
 
   .dashed-rule {
-    border-top: 2px dashed rgba(20, 23, 26, 0.35);
+    border-top: 2px dashed rgba(20, 23, 26, 0.25);
   }
 
   .grid-paper {
     background-image:
-      linear-gradient(to right, rgba(20, 23, 26, 0.055) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(20, 23, 26, 0.055) 1px, transparent 1px);
+      linear-gradient(to right, rgba(20, 23, 26, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(20, 23, 26, 0.05) 1px, transparent 1px);
     background-size: 28px 28px;
+  }
+
+  /* Sapuan acid di atas pita kaca untuk header lengket */
+  .glass-bar {
+    background-color: color-mix(in srgb, var(--color-paper) 82%, transparent);
+    backdrop-filter: blur(12px) saturate(1.1);
+    -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  }
+
+  /* Garis bersih + bayangan lembut untuk kartu yang bisa dipilih */
+  .card-select {
+    transition:
+      transform 220ms var(--ease-sleek),
+      box-shadow 220ms var(--ease-sleek),
+      background-color 220ms var(--ease-sleek),
+      border-color 220ms var(--ease-sleek);
+  }
+
+  .card-select:hover {
+    transform: translateY(-3px);
   }
 
   .stamp {
@@ -225,6 +258,21 @@
   .marquee:hover .marquee-track {
     animation-play-state: paused;
   }
+
+  /* Mengambang pelan untuk elemen dekoratif kecil (bukan teks penting) */
+  .float-soft {
+    animation: rbx-float 5s ease-in-out infinite;
+  }
+}
+
+@keyframes rbx-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(-3deg);
+  }
 }
 
 @keyframes rbx-marquee {
@@ -237,8 +285,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .marquee-track {
+  .marquee-track,
+  .float-soft {
     animation: none;
+  }
+
+  .card-select:hover,
+  .btn:hover {
+    transform: none;
   }
 }
 
