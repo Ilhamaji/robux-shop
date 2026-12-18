@@ -1,5 +1,5 @@
 import { createInvoiceId } from "@/lib/invoice";
-import { createSnapTransaction } from "@/lib/midtrans";
+import { createSnapTransaction, isMidtransProduction, MidtransAuthError } from "@/lib/midtrans";
 import { isValidRobuxAmount, priceIdr } from "@/lib/pricing";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { lookupRobloxUsername, sanitizeRobloxUsername } from "@/lib/roblox";
@@ -101,6 +101,25 @@ export async function POST(request: Request) {
       { status: 201 },
     );
   } catch (error) {
+    if (error instanceof MidtransAuthError) {
+      // Bukan salah pembeli: key Midtrans salah atau tidak cocok dengan
+      // MIDTRANS_IS_PRODUCTION. Catat jelas supaya pemilik toko cepat tahu.
+      console.error(
+        `[orders] Midtrans menolak server key (HTTP ${error.status}). ` +
+          `Periksa MIDTRANS_SERVER_KEY (${isMidtransProduction ? "production" : "sandbox"}) ` +
+          "dan pastikan MIDTRANS_IS_PRODUCTION sesuai. Ambil key di dashboard " +
+          "Midtrans: Settings > Access Keys.",
+      );
+      return Response.json(
+        {
+          error:
+            "Gateway pembayaran sedang tidak bisa dipakai. Coba lagi nanti atau hubungi admin lewat grup WhatsApp.",
+          invoiceId,
+        },
+        { status: 500 },
+      );
+    }
+
     console.error("[orders] gagal membuat transaksi Midtrans", error);
     return Response.json(
       {

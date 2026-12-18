@@ -6,11 +6,34 @@ const SERVER_KEY = process.env.MIDTRANS_SERVER_KEY?.trim();
 
 export const isMidtransConfigured = Boolean(SERVER_KEY);
 
-const isProduction = process.env.MIDTRANS_IS_PRODUCTION === "true";
+export const isMidtransProduction =
+  process.env.MIDTRANS_IS_PRODUCTION === "true";
 
-const SNAP_BASE = isProduction
+const SNAP_BASE = isMidtransProduction
   ? "https://app.midtrans.com"
   : "https://app.sandbox.midtrans.com";
+
+// Server key Midtrans selalu berawalan ini. Kalau tidak, biasanya yang
+// ditempel adalah Client Key / Merchant ID / key dari layanan lain.
+const SERVER_KEY_PREFIX = /^(SB-Mid-server-|Mid-server-)/;
+
+if (SERVER_KEY && !SERVER_KEY_PREFIX.test(SERVER_KEY)) {
+  console.warn(
+    "[midtrans] MIDTRANS_SERVER_KEY tidak berawalan SB-Mid-server- atau Mid-server-. " +
+      "Ambil Server Key dari dashboard Midtrans: Settings > Access Keys.",
+  );
+}
+
+/** Kredensial Midtrans ditolak: server key salah atau beda sandbox/production. */
+export class MidtransAuthError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`Midtrans menolak kredensial (HTTP ${status}).`);
+    this.name = "MidtransAuthError";
+    this.status = status;
+  }
+}
 
 const DEFAULT_PAYMENTS = [
   "other_qris",
@@ -91,6 +114,10 @@ export async function createSnapTransaction(
   });
 
   if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      throw new MidtransAuthError(response.status);
+    }
+
     const detail = await response.text().catch(() => "");
     throw new Error(
       `Midtrans ${response.status}: ${detail.slice(0, 300) || response.statusText}`,
@@ -186,7 +213,7 @@ export function mapMidtransStatus(
 export async function syncMidtransStatus(order: Order): Promise<Order | null> {
   if (!SERVER_KEY) return null;
 
-  const apiBase = isProduction
+  const apiBase = isMidtransProduction
     ? "https://api.midtrans.com"
     : "https://api.sandbox.midtrans.com";
 
@@ -204,7 +231,15 @@ export async function syncMidtransStatus(order: Order): Promise<Order | null> {
       },
     );
 
-    if (!response.ok) return null;
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        console.warn(
+          "[midtrans] sinkronisasi status ditolak. Periksa MIDTRANS_SERVER_KEY " +
+            "dan MIDTRANS_IS_PRODUCTION.",
+        );
+      }
+      return null;
+    }
 
     const payload = (await response.json()) as MidtransNotification;
     const nextStatus = mapMidtransStatus(payload);
