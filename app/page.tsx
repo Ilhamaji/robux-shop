@@ -125,7 +125,7 @@ export default function HomePage() {
               {[
                 ["Tanpa password", "Cukup username. Kredensial akun tetap milikmu."],
                 ["Harga sudah final", "Nominal yang muncul di checkout adalah yang dibayar."],
-                ["Status bisa dilacak", "Pembayaran, pemrosesan, dan pengiriman tampil terpisah."],
+                ["Status bisa dicek", "Pembayaran, pemrosesan, dan pengiriman tampil terpisah."],
               ].map(([title, body]) => (
                 <div key={title} className="py-4 first:pt-0">
                   <dt className="text-base font-bold">{title}</dt>
@@ -182,7 +182,7 @@ export default function HomePage() {
               Gabung grup WhatsApp
             </a>
             <Link href="/order" className="btn btn-ghost w-full md:w-auto">
-              Lacak pesanan
+              Cek pesanan
             </Link>
           </div>
         </div>

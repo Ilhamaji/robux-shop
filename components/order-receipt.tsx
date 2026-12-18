@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { saveInvoice } from "@/lib/my-orders";
 import { formatIdr, formatRobux } from "@/lib/pricing";
 import { hasPaid, isFinalStatus, statusMeta } from "@/lib/status";
 import type { PublicOrder, RobloxUser } from "@/lib/types";
@@ -42,6 +43,10 @@ export function OrderReceipt({
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveInvoice(initialOrder.invoiceId);
+  }, [initialOrder.invoiceId]);
 
   const refresh = useCallback(async () => {
     try {

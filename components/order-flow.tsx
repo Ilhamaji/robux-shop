@@ -15,6 +15,7 @@ import {
   totalIdr,
 } from "@/lib/pricing";
 import { feeSummary, getPaymentOption, paymentOptions } from "@/lib/payment-options";
+import { saveInvoice } from "@/lib/my-orders";
 import type { RobloxUser } from "@/lib/types";
 
 type CheckState =
@@ -160,6 +161,7 @@ export function OrderFlow() {
         return;
       }
 
+      if (data.invoiceId) saveInvoice(data.invoiceId as string);
       window.location.assign(data.redirectUrl as string);
     } catch {
       setFormError("Koneksi terputus. Coba lagi.");
