@@ -106,6 +106,8 @@ Metode pembayaran dan biaya layanan diatur di [`lib/payment-options.ts`](lib/pay
 6. Link grup WhatsApp tampil saat status sudah `paid`.
 7. Admin menandai `delivered` dari `/admin`, status langsung berubah di halaman pembeli.
 
+Jumlah beli mengalikan paket (maks. `MAX_QTY` = 100). Total Robux = paket × jumlah beli; harga = total Robux × tarif (dibulatkan ke Rp50), lalu ditambah biaya layanan metode. Server menghitung ulang semuanya dari `robuxAmount` yang dikirim.
+
 ## Auto-check Roblox
 
 Dipakai API publik tanpa cookie:

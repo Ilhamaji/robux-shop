@@ -4,6 +4,11 @@ import type { PaymentOption } from "./payment-options";
 export const MIN_ROBUX = 20;
 export const MAX_ROBUX = 50_000;
 export const ROBUX_STEP = 5;
+export const MAX_QTY = 100;
+
+export function isValidQuantity(value: number) {
+  return Number.isInteger(value) && value >= 1 && value <= MAX_QTY;
+}
 
 export function isValidRobuxAmount(value: number) {
   return (

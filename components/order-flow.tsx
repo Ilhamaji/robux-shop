@@ -4,10 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { robuxPackages, siteConfig } from "@/lib/config";
 import {
-  MAX_ROBUX,
-  MIN_ROBUX,
-  ROBUX_STEP,
+  MAX_QTY,
   formatIdr,
+  isValidQuantity,
   isValidRobuxAmount,
   normalizeRobuxAmount,
   paymentFeeIdr,
@@ -47,7 +46,8 @@ export function OrderFlow() {
       : 1000;
 
   const [username, setUsername] = useState("");
-  const [amountInput, setAmountInput] = useState(String(initialAmount));
+  const [packageAmount, setPackageAmount] = useState(initialAmount);
+  const [qtyInput, setQtyInput] = useState("1");
   const [methodId, setMethodId] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [check, setCheck] = useState<CheckState>({ status: "idle" });
@@ -57,8 +57,10 @@ export function OrderFlow() {
   const sequence = useRef(0);
 
   const cleanUsername = username.trim().replace(/^@+/, "");
-  const amount = Number(amountInput);
-  const amountValid = isValidRobuxAmount(amount);
+  const quantity = Number(qtyInput);
+  const quantityValid = isValidQuantity(quantity);
+  const amount = quantityValid ? packageAmount * quantity : 0;
+  const amountValid = quantityValid && isValidRobuxAmount(amount);
   const price = amountValid ? priceIdr(amount) : 0;
   const method = getPaymentOption(methodId);
   const fee = amountValid ? paymentFeeIdr(price, method) : 0;
@@ -111,12 +113,8 @@ export function OrderFlow() {
     return Number.isNaN(year) ? null : year;
   }, [check]);
 
-  function setAmount(value: number) {
-    setAmountInput(String(normalizeRobuxAmount(value)));
-  }
-
   function selectPackage(value: number) {
-    setAmount(value);
+    setPackageAmount(normalizeRobuxAmount(value));
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       document
         .getElementById("order")
@@ -124,12 +122,20 @@ export function OrderFlow() {
     }
   }
 
+  function changeQuantity(delta: number) {
+    const current = Number(qtyInput);
+    const base = Number.isFinite(current) && current >= 1 ? current : 1;
+    setQtyInput(String(Math.min(MAX_QTY, Math.max(1, Math.trunc(base) + delta))));
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
 
     if (!canSubmit) {
-      setFormError("Lengkapi username Roblox, jumlah Robux, dan metode pembayaran dulu.");
+      setFormError(
+        "Lengkapi username Roblox, jumlah beli, dan metode pembayaran dulu.",
+      );
       return;
     }
 
@@ -173,7 +179,7 @@ export function OrderFlow() {
 
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {robuxPackages.map((pack) => {
-            const active = amount === pack.amount;
+            const active = packageAmount === pack.amount;
             return (
               <button
                 key={pack.amount}
@@ -214,6 +220,11 @@ export function OrderFlow() {
                 >
                   {pricePerRobux(pack.amount)} / R$
                 </span>
+                {active && quantityValid && quantity > 1 && (
+                  <span className="mt-1 font-mono text-[10px] uppercase tracking-[0.08em] text-acid">
+                    × {quantity} = {formatIdr(price)}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -221,51 +232,53 @@ export function OrderFlow() {
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="sm:w-72">
-            <label htmlFor="amount" className="field-label">
-              Jumlah lain
+            <label htmlFor="quantity" className="field-label">
+              Jumlah beli
             </label>
             <div className="flex items-stretch gap-2">
               <button
                 type="button"
-                onClick={() => setAmount((Number(amountInput) || MIN_ROBUX) - ROBUX_STEP)}
+                onClick={() => changeQuantity(-1)}
                 className="btn btn-ghost w-11 shrink-0 px-0"
-                aria-label="Kurangi jumlah Robux"
+                aria-label="Kurangi jumlah beli"
               >
                 &minus;
               </button>
               <input
-                id="amount"
-                name="amount"
+                id="quantity"
+                name="quantity"
                 type="number"
                 inputMode="numeric"
-                min={MIN_ROBUX}
-                max={MAX_ROBUX}
-                step={ROBUX_STEP}
-                value={amountInput}
-                onChange={(event) => setAmountInput(event.target.value)}
-                aria-invalid={!amountValid}
-                aria-describedby="amount-help"
+                min={1}
+                max={MAX_QTY}
+                step={1}
+                value={qtyInput}
+                onChange={(event) => setQtyInput(event.target.value)}
+                aria-invalid={!quantityValid}
+                aria-describedby="quantity-help"
                 className="field text-center font-mono text-lg font-bold"
                 required
               />
               <button
                 type="button"
-                onClick={() => setAmount((Number(amountInput) || MIN_ROBUX) + ROBUX_STEP)}
+                onClick={() => changeQuantity(1)}
                 className="btn btn-ghost w-11 shrink-0 px-0"
-                aria-label="Tambah jumlah Robux"
+                aria-label="Tambah jumlah beli"
               >
                 +
               </button>
             </div>
           </div>
 
-          <p id="amount-help" className="text-xs leading-relaxed text-ink-soft">
-            <span className={amountValid ? "" : "font-semibold text-danger"}>
-              Minimal {MIN_ROBUX} R$, kelipatan {ROBUX_STEP}, maksimal{" "}
-              {MAX_ROBUX.toLocaleString("id-ID")} R$.
+          <p id="quantity-help" className="text-xs leading-relaxed text-ink-soft">
+            <span className={quantityValid ? "" : "font-semibold text-danger"}>
+              Paket {new Intl.NumberFormat("id-ID").format(packageAmount)} R$
+              dikali jumlah beli (1–{MAX_QTY}).
             </span>
             <span className="mt-1 block font-mono text-[11px] text-ink">
-              {amountValid ? formatIdr(price) : "—"}
+              {amountValid
+                ? `${new Intl.NumberFormat("id-ID").format(quantity)} × ${new Intl.NumberFormat("id-ID").format(packageAmount)} R$ = ${new Intl.NumberFormat("id-ID").format(amount)} R$ · ${formatIdr(price)}`
+                : "—"}
             </span>
           </p>
         </div>
@@ -477,6 +490,20 @@ export function OrderFlow() {
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-ink-soft">Paket</dt>
                 <dd className="font-bold">
+                  {new Intl.NumberFormat("id-ID").format(packageAmount)} R$
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-ink-soft">Jumlah beli</dt>
+                <dd className="font-bold">
+                  {quantityValid
+                    ? `× ${new Intl.NumberFormat("id-ID").format(quantity)}`
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-ink-soft">Total Robux</dt>
+                <dd className="font-bold">
                   {amountValid
                     ? `${new Intl.NumberFormat("id-ID").format(amount)} R$`
                     : "—"}
@@ -489,7 +516,9 @@ export function OrderFlow() {
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">Harga paket</dt>
+                <dt className="text-ink-soft">
+                  Harga ({quantityValid ? `${quantity}×` : "—"})
+                </dt>
                 <dd className="font-bold">{formatIdr(price)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
