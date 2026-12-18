@@ -1,3 +1,4 @@
+import { paymentOptionLabel } from "./payment-options";
 import { isSupabaseConfigured, supabaseRequest } from "./supabase";
 import type { CreateOrderInput, Order, OrderStatus, PublicOrder } from "./types";
 
@@ -31,6 +32,8 @@ export async function createOrder(input: CreateOrderInput): Promise<Order> {
     contact_email: input.contactEmail,
     contact_whatsapp: input.contactWhatsapp,
     payment_provider: "midtrans",
+    payment_method: input.paymentMethod,
+    fee_idr: input.feeIdr,
     payment_token: null,
     payment_url: null,
     paid_at: null,
@@ -120,11 +123,16 @@ export async function updateOrder(
 }
 
 export function toPublicOrder(order: Order): PublicOrder {
+  const feeIdr = order.fee_idr ?? 0;
   return {
     invoiceId: order.invoice_id,
     status: order.status,
     robuxAmount: order.robux_amount,
     priceIdr: order.price_idr,
+    feeIdr,
+    totalIdr: order.price_idr + feeIdr,
+    paymentMethodId: order.payment_method,
+    paymentMethodLabel: paymentOptionLabel(order.payment_method),
     robloxUsername: order.roblox_username,
     robloxDisplayName: order.roblox_display_name,
     robloxUserId: order.roblox_user_id,

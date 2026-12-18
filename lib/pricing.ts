@@ -1,4 +1,5 @@
 import { siteConfig } from "./config";
+import type { PaymentOption } from "./payment-options";
 
 export const MIN_ROBUX = 20;
 export const MAX_ROBUX = 50_000;
@@ -21,6 +22,25 @@ export function normalizeRobuxAmount(value: number) {
 /** Harga selalu dihitung ulang di server. Jangan percaya nominal dari client. */
 export function priceIdr(robuxAmount: number, rate = siteConfig.rateIdr) {
   return Math.ceil((robuxAmount * rate) / 50) * 50;
+}
+
+/**
+ * Biaya layanan metode pembayaran, dibulatkan ke atas per Rp50 supaya
+ * nominal yang dibayar pembeli tetap angka bulat.
+ */
+export function paymentFeeIdr(
+  baseIdr: number,
+  option: PaymentOption | null,
+) {
+  if (!option) return 0;
+  const raw = baseIdr * option.feePercent + option.feeFlatIdr;
+  if (raw <= 0) return 0;
+  return Math.ceil(raw / 50) * 50;
+}
+
+/** Harga paket + biaya layanan. Inilah nominal yang dikirim ke Midtrans. */
+export function totalIdr(baseIdr: number, option: PaymentOption | null) {
+  return baseIdr + paymentFeeIdr(baseIdr, option);
 }
 
 export function formatIdr(value: number) {

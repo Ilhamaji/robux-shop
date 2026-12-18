@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { formatIdr, formatRobux } from "@/lib/pricing";
+import { paymentOptionLabel } from "@/lib/payment-options";
 import { statusMeta } from "@/lib/status";
 import type { Order, OrderStatus } from "@/lib/types";
 
@@ -49,7 +50,7 @@ export function AdminOrders({ orders }: { orders: Order[] }) {
           order.status === "processing" ||
           order.status === "delivered",
       )
-      .reduce((total, order) => total + order.price_idr, 0);
+      .reduce((total, order) => total + order.price_idr + (order.fee_idr ?? 0), 0);
 
     return { pendingCount, paidCount, deliveredCount, revenue };
   }, [orders]);
@@ -183,7 +184,14 @@ export function AdminOrders({ orders }: { orders: Order[] }) {
               </div>
               <div>
                 <dt className="text-ink-soft">Total</dt>
-                <dd className="font-bold">{formatIdr(order.price_idr)}</dd>
+                <dd className="font-bold">
+                  {formatIdr(order.price_idr + (order.fee_idr ?? 0))}
+                </dd>
+                {paymentOptionLabel(order.payment_method) && (
+                  <dd className="text-[11px] text-ink-soft">
+                    {paymentOptionLabel(order.payment_method)}
+                  </dd>
+                )}
               </div>
               {order.contact_whatsapp && (
                 <div>
@@ -268,7 +276,12 @@ export function AdminOrders({ orders }: { orders: Order[] }) {
                   {formatRobux(order.robux_amount)}
                 </td>
                 <td className="px-3 py-3 font-mono text-[12px] font-bold">
-                  {formatIdr(order.price_idr)}
+                  {formatIdr(order.price_idr + (order.fee_idr ?? 0))}
+                  {paymentOptionLabel(order.payment_method) && (
+                    <span className="block text-[11px] font-normal text-ink-soft">
+                      {paymentOptionLabel(order.payment_method)}
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-3">
                   <span className={`chip ${badgeClass(order.status)}`}>

@@ -24,6 +24,9 @@ export interface Order {
   contact_email: string | null;
   contact_whatsapp: string | null;
   payment_provider: string;
+  payment_method: string | null;
+  /** Biaya layanan metode pembayaran; total = price_idr + fee_idr. */
+  fee_idr: number;
   payment_token: string | null;
   payment_url: string | null;
   paid_at: string | null;
@@ -42,6 +45,8 @@ export interface CreateOrderInput {
   contactEmail: string | null;
   contactWhatsapp: string | null;
   priceIdr: number;
+  feeIdr: number;
+  paymentMethod: string | null;
   invoiceId: string;
 }
 
@@ -65,6 +70,10 @@ export interface PublicOrder {
   status: OrderStatus;
   robuxAmount: number;
   priceIdr: number;
+  feeIdr: number;
+  totalIdr: number;
+  paymentMethodId: string | null;
+  paymentMethodLabel: string | null;
   robloxUsername: string;
   robloxDisplayName: string | null;
   robloxUserId: number | null;

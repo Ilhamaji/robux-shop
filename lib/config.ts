@@ -34,9 +34,9 @@ export const paymentMethods = [
   "QRIS",
   "GoPay",
   "ShopeePay",
-  "DANA",
   "BCA VA",
-  "Mandiri Bill",
   "BNI VA",
   "BRI VA",
+  "Mandiri Bill",
+  "Permata VA",
 ] as const;

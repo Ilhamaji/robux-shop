@@ -265,6 +265,22 @@ export function OrderReceipt({
               <dd className="font-bold">+{order.contactWhatsapp}</dd>
             </div>
           )}
+          {order.paymentMethodLabel && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-ink-soft">Metode</dt>
+              <dd className="font-bold">{order.paymentMethodLabel}</dd>
+            </div>
+          )}
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-ink-soft">Harga paket</dt>
+            <dd className="font-bold">{formatIdr(order.priceIdr)}</dd>
+          </div>
+          {order.feeIdr > 0 && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-ink-soft">Biaya layanan</dt>
+              <dd className="font-bold">{formatIdr(order.feeIdr)}</dd>
+            </div>
+          )}
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-ink-soft">Dibuat</dt>
             <dd className="text-right">{formatDate(order.createdAt)}</dd>
@@ -272,7 +288,7 @@ export function OrderReceipt({
           <div className="dashed-rule" />
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-ink-soft">Total</dt>
-            <dd className="text-xl font-black">{formatIdr(order.priceIdr)}</dd>
+            <dd className="text-xl font-black">{formatIdr(order.totalIdr)}</dd>
           </div>
         </dl>
 

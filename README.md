@@ -9,7 +9,7 @@ Referensi alur: Mayoblox. Desain, struktur data, dan kode ditulis ulang dari nol
 - **Daftar paket di halaman pertama** — 8 paket Robux langsung terlihat, plus jumlah custom (kelipatan 5, min. 20).
 - **Isi username saja** — tanpa password, tanpa email, tanpa nomor WhatsApp. Kontak dan komplain lewat grup WhatsApp setelah bayar.
 - **Auto-check username** — validasi ke API publik Roblox saat mengetik: akun ada, bukan banned, avatar, display name, dan umur akun. Server mengecek ulang sebelum order dibuat.
-- **Pembayaran otomatis** — Midtrans Snap: QRIS, GoPay, ShopeePay, VA bank. Harga dihitung ulang di server.
+- **Pembayaran otomatis** — Midtrans Snap: QRIS, GoPay, ShopeePay, VA bank. Metode dipilih di web, Snap hanya menampilkan metode itu, dan biaya layanannya ikut dihitung. Harga dihitung ulang di server.
 - **Status pesanan live** — halaman invoice dengan polling, timeline pembayaran → pengiriman, dan fallback sync ke API Midtrans kalau webhook telat.
 - **Grup WhatsApp setelah bayar** — CTA grup muncul begitu status `paid`.
 - **Admin ringkas** — `/admin` untuk menandai lunas, terkirim, atau batal.
@@ -52,7 +52,7 @@ Tanpa mengisi env apa pun, aplikasi jalan dalam mode demo:
 | `NEXT_PUBLIC_CONTACT_EMAIL` | tidak | Email kontak di footer. |
 | `MIDTRANS_SERVER_KEY` | prod | Server key Midtrans. Kosong = mode demo. |
 | `MIDTRANS_IS_PRODUCTION` | prod | `true` untuk produksi. |
-| `MIDTRANS_ENABLED_PAYMENTS` | tidak | Daftar metode, pisah koma. |
+| `MIDTRANS_ENABLED_PAYMENTS` | tidak | Metode fallback untuk order lama tanpa `payment_method`. Metode baru diatur di `lib/payment-options.ts`. |
 | `SUPABASE_URL` | prod | URL project Supabase (Settings → Data API → Project URL). |
 | `SUPABASE_SERVICE_ROLE_KEY` | prod | **Secret key** dari Settings → API Keys (`sb_secret_...`, atau legacy `service_role` `eyJ...`). **Jangan** pakai publishable/anon key. |
 | `ADMIN_TOKEN` | prod | Token login `/admin`. Di dev default `dev-admin`. |
@@ -69,8 +69,11 @@ Tanpa mengisi env apa pun, aplikasi jalan dalam mode demo:
 5. Sudah punya tabel dari versi sebelumnya? Jalankan juga migrasi di bagian akhir `schema.sql`, minimal:
    ```sql
    alter table public.orders alter column contact_whatsapp drop not null;
+   alter table public.orders
+     add column if not exists payment_method text,
+     add column if not exists fee_idr integer not null default 0;
    ```
-   Tanpa ini insert order akan gagal (`23502`) karena kontak sekarang opsional.
+   Tanpa ini insert order akan gagal (`23502` untuk kontak, `PGRST204` untuk kolom metode/biaya).
 
 ## Midtrans
 
@@ -83,12 +86,20 @@ Tanpa mengisi env apa pun, aplikasi jalan dalam mode demo:
 4. Redirect setelah bayar diarahkan ke `/order/{invoice}` lewat `callbacks.finish`.
 5. Signature webhook diverifikasi SHA-512 (`order_id + status_code + gross_amount + server_key`), nominal dicek ulang terhadap harga order.
 
-Metode pembayaran diatur lewat `MIDTRANS_ENABLED_PAYMENTS`. Default: `other_qris,gopay,shopeepay,bca_va,bni_va,bri_va,permata_va,echannel`.
+Metode pembayaran dan biaya layanan diatur di [`lib/payment-options.ts`](lib/payment-options.ts):
+
+- Pembeli memilih metode di web; order menyimpan `payment_method` dan `fee_idr`.
+- Saat membuat transaksi Snap, `enabled_payments` diisi hanya metode yang dipilih, jadi halaman Midtrans tidak menawarkan metode lain.
+- Biaya layanan ditambahkan ke `gross_amount` sebagai `item_details` terpisah, sehingga total di web = total di Midtrans = nominal transfer.
+- Tarif default: QRIS 0,7%, GoPay 2%, ShopeePay 2%, VA Rp4.000. Midtrans memakai tarif berbeda untuk merchant gaming/produk digital — konfirmasi ke Midtrans lalu sesuaikan angkanya.
+- Biaya selalu dihitung ulang di server dari `payment_method`, bukan dari nominal yang dikirim browser.
+
+`MIDTRANS_ENABLED_PAYMENTS` hanya dipakai sebagai fallback kalau order lama tidak punya `payment_method`.
 
 ## Alur order
 
-1. Pembeli membuka beranda: daftar paket langsung tampil, lalu form cek username dan pembayaran.
-2. `POST /api/orders` memvalidasi input, mengecek username ke Roblox, menghitung harga, menyimpan order `pending`, lalu membuat transaksi Snap.
+1. Pembeli membuka beranda: daftar paket langsung tampil, lalu form cek username, pilih metode pembayaran, dan bayar.
+2. `POST /api/orders` memvalidasi input, mengecek username ke Roblox, menghitung harga + biaya metode, menyimpan order `pending`, lalu membuat transaksi Snap yang dikunci ke metode itu.
 3. Pembeli diarahkan ke halaman pembayaran Midtrans.
 4. Webhook `POST /api/webhooks/midtrans` mengubah status menjadi `paid` / `expired` / dsb.
 5. Halaman `/order/{invoice}` polling `GET /api/orders/{invoice}/status`. Kalau webhook telat, status di-sync langsung dari API Midtrans.

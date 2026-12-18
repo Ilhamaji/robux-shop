@@ -31,10 +31,12 @@ export async function POST(request: Request) {
     return Response.json({ ok: true, ignored: "order_not_found" });
   }
 
-  if (Number(payload.gross_amount) !== order.price_idr) {
+  const expectedAmount = order.price_idr + (order.fee_idr ?? 0);
+
+  if (Number(payload.gross_amount) !== expectedAmount) {
     console.error("[midtrans] nominal tidak cocok", {
       invoice: order.invoice_id,
-      expected: order.price_idr,
+      expected: expectedAmount,
       received: payload.gross_amount,
     });
     return Response.json({ error: "Nominal tidak sesuai." }, { status: 400 });

@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { getPaymentOption } from "./payment-options";
 import { updateOrder } from "./store";
 import type { Order, OrderStatus } from "./types";
 
@@ -75,19 +76,36 @@ export async function createSnapTransaction(
 
   const authorization = Buffer.from(`${SERVER_KEY}:`).toString("base64");
 
+  const option = getPaymentOption(order.payment_method);
+  const feeIdr = order.fee_idr ?? 0;
+  const grossAmount = order.price_idr + feeIdr;
+
+  const itemDetails = [
+    {
+      id: `robux-${order.robux_amount}`,
+      price: order.price_idr,
+      quantity: 1,
+      name: `Robux ${order.robux_amount} via username`,
+    },
+  ];
+
+  // Biaya layanan dikirim sebagai baris terpisah supaya pembeli melihat
+  // rinciannya dan jumlah item_details tetap sama dengan gross_amount.
+  if (feeIdr > 0) {
+    itemDetails.push({
+      id: "biaya-layanan",
+      price: feeIdr,
+      quantity: 1,
+      name: `Biaya layanan ${option?.label ?? "pembayaran"}`,
+    });
+  }
+
   const payload = {
     transaction_details: {
       order_id: order.invoice_id,
-      gross_amount: order.price_idr,
+      gross_amount: grossAmount,
     },
-    item_details: [
-      {
-        id: `robux-${order.robux_amount}`,
-        price: order.price_idr,
-        quantity: 1,
-        name: `Robux ${order.robux_amount} via username`,
-      },
-    ],
+    item_details: itemDetails,
     customer_details: {
       first_name: order.roblox_username,
       email: order.contact_email ?? undefined,
@@ -99,7 +117,8 @@ export async function createSnapTransaction(
       error: `${siteUrl}/order/${order.invoice_id}`,
     },
     expiry: { unit: "minutes", duration: 60 },
-    enabled_payments: enabledPayments(),
+    // Pembeli sudah memilih metode di web, jadi Snap hanya menampilkan itu.
+    enabled_payments: option ? option.snapPayments : enabledPayments(),
   };
 
   const response = await fetch(`${SNAP_BASE}/snap/v1/transactions`, {

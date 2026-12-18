@@ -10,9 +10,12 @@ import {
   formatIdr,
   isValidRobuxAmount,
   normalizeRobuxAmount,
+  paymentFeeIdr,
   priceIdr,
   pricePerRobux,
+  totalIdr,
 } from "@/lib/pricing";
+import { feeSummary, getPaymentOption, paymentOptions } from "@/lib/payment-options";
 import type { RobloxUser } from "@/lib/types";
 
 type CheckState =
@@ -20,8 +23,6 @@ type CheckState =
   | { status: "checking" }
   | { status: "ok"; user: RobloxUser }
   | { status: "error"; message: string; reason?: string };
-
-const paymentChips = ["QRIS", "GoPay", "ShopeePay", "Virtual account"];
 
 function StepHeader({ number, title, hint }: { number: string; title: string; hint: string }) {
   return (
@@ -47,6 +48,7 @@ export function OrderFlow() {
 
   const [username, setUsername] = useState("");
   const [amountInput, setAmountInput] = useState(String(initialAmount));
+  const [methodId, setMethodId] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [check, setCheck] = useState<CheckState>({ status: "idle" });
   const [attempt, setAttempt] = useState(0);
@@ -58,6 +60,9 @@ export function OrderFlow() {
   const amount = Number(amountInput);
   const amountValid = isValidRobuxAmount(amount);
   const price = amountValid ? priceIdr(amount) : 0;
+  const method = getPaymentOption(methodId);
+  const fee = amountValid ? paymentFeeIdr(price, method) : 0;
+  const total = amountValid ? totalIdr(price, method) : 0;
 
   useEffect(() => {
     if (cleanUsername.length < 3) return;
@@ -98,7 +103,7 @@ export function OrderFlow() {
   }, [cleanUsername, attempt]);
 
   const canSubmit =
-    amountValid && check.status === "ok" && agreed && !submitting;
+    amountValid && Boolean(method) && check.status === "ok" && agreed && !submitting;
 
   const accountYear = useMemo(() => {
     if (check.status !== "ok" || !check.user.created) return null;
@@ -124,7 +129,7 @@ export function OrderFlow() {
     setFormError(null);
 
     if (!canSubmit) {
-      setFormError("Lengkapi username Roblox dan jumlah Robux dulu.");
+      setFormError("Lengkapi username Roblox, jumlah Robux, dan metode pembayaran dulu.");
       return;
     }
 
@@ -137,6 +142,7 @@ export function OrderFlow() {
         body: JSON.stringify({
           robuxAmount: amount,
           username: cleanUsername,
+          paymentMethod: methodId,
         }),
       });
 
@@ -161,7 +167,7 @@ export function OrderFlow() {
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="text-base font-bold">Daftar paket Robux</h2>
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
-            Harga final, sudah termasuk biaya
+            Harga paket, belum termasuk biaya metode
           </p>
         </div>
 
@@ -368,20 +374,56 @@ export function OrderFlow() {
           <section className="panel p-5 sm:p-6">
             <StepHeader number="02" title="Pembayaran" hint="Otomatis lewat Midtrans" />
 
-            <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
-              Metode tersedia:
-            </p>
-            <ul className="flex flex-wrap gap-2">
-              {paymentChips.map((method) => (
-                <li key={method} className="chip bg-paper">
-                  {method}
-                </li>
-              ))}
-            </ul>
+            <fieldset>
+              <legend className="field-label">Metode pembayaran</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {paymentOptions.map((option) => {
+                  const active = option.id === methodId;
+                  const optionFee = amountValid
+                    ? paymentFeeIdr(price, option)
+                    : 0;
+
+                  return (
+                    <label
+                      key={option.id}
+                      className={`flex cursor-pointer items-start gap-2.5 border-2 border-line p-3 transition-colors ${
+                        active ? "bg-acid" : "bg-paper hover:bg-acid/30"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value={option.id}
+                        checked={active}
+                        onChange={() => setMethodId(option.id)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-ink)]"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="text-sm font-bold">{option.label}</span>
+                          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-soft">
+                            {feeSummary(option)}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 block text-[11px] leading-snug text-ink-soft">
+                          {option.hint}
+                        </span>
+                        {optionFee > 0 && (
+                          <span className="mt-1 block font-mono text-[11px] font-bold">
+                            + {formatIdr(optionFee)}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
             <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-              Setelah menekan bayar, kamu diarahkan ke halaman Midtrans untuk
-              memilih metode dan menyelesaikan pembayaran. Data pembayaran tidak
-              disimpan di situs ini.
+              Setelah menekan bayar, kamu diarahkan ke halaman Midtrans khusus
+              metode yang dipilih. Biaya layanan sudah masuk ke total, jadi
+              nominal di Midtrans sama dengan yang tertera di sini. Data
+              pembayaran tidak disimpan di situs ini.
             </p>
 
             <label className="mt-4 flex cursor-pointer items-start gap-3 border-t-2 border-line pt-4 text-sm leading-relaxed">
@@ -412,7 +454,7 @@ export function OrderFlow() {
               disabled={!canSubmit}
               className="btn btn-primary mt-4 w-full"
             >
-              {submitting ? "Membuat pembayaran…" : `Bayar ${formatIdr(price)}`}
+              {submitting ? "Membuat pembayaran…" : `Bayar ${formatIdr(total)}`}
             </button>
 
             <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-soft">
@@ -447,17 +489,21 @@ export function OrderFlow() {
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">Harga</dt>
+                <dt className="text-ink-soft">Harga paket</dt>
                 <dd className="font-bold">{formatIdr(price)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">Biaya admin</dt>
-                <dd className="font-bold">Termasuk</dd>
+                <dt className="text-ink-soft">
+                  Biaya {method ? method.label : "layanan"}
+                </dt>
+                <dd className="font-bold">
+                  {method ? formatIdr(fee) : "Pilih metode"}
+                </dd>
               </div>
               <div className="dashed-rule" />
               <div className="flex items-baseline justify-between gap-4">
                 <dt className="text-ink-soft">Total</dt>
-                <dd className="text-xl font-black">{formatIdr(price)}</dd>
+                <dd className="text-xl font-black">{formatIdr(total)}</dd>
               </div>
             </dl>
 

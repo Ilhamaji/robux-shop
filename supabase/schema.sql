@@ -28,6 +28,8 @@ create table if not exists public.orders (
   contact_email text,
   contact_whatsapp text,
   payment_provider text not null default 'midtrans',
+  payment_method text,
+  fee_idr integer not null default 0,
   payment_token text,
   payment_url text,
   paid_at timestamptz,
@@ -65,6 +67,11 @@ alter table public.orders enable row level security;
 
 -- Migrasi untuk database yang dibuat sebelum kontak jadi opsional.
 alter table public.orders alter column contact_whatsapp drop not null;
+
+-- Migrasi untuk database lama: metode bayar + biaya layanan.
+alter table public.orders
+  add column if not exists payment_method text,
+  add column if not exists fee_idr integer not null default 0;
 
 -- Sengaja tidak ada policy: anon/authenticated tidak boleh baca/tulis.
 -- Server memakai service role key yang melewati RLS.

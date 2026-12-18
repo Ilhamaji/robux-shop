@@ -1,6 +1,7 @@
 import { createInvoiceId } from "@/lib/invoice";
 import { createSnapTransaction, isMidtransProduction, MidtransAuthError } from "@/lib/midtrans";
-import { isValidRobuxAmount, priceIdr } from "@/lib/pricing";
+import { getPaymentOption } from "@/lib/payment-options";
+import { isValidRobuxAmount, paymentFeeIdr, priceIdr } from "@/lib/pricing";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { lookupRobloxUsername, sanitizeRobloxUsername } from "@/lib/roblox";
 import { getSiteUrl } from "@/lib/site-url";
@@ -9,6 +10,7 @@ import { createOrder, updateOrder } from "@/lib/store";
 type OrderRequest = {
   robuxAmount?: unknown;
   username?: unknown;
+  paymentMethod?: unknown;
 };
 
 export async function POST(request: Request) {
@@ -45,6 +47,16 @@ export async function POST(request: Request) {
     );
   }
 
+  const paymentMethod = getPaymentOption(
+    typeof body.paymentMethod === "string" ? body.paymentMethod : null,
+  );
+  if (!paymentMethod) {
+    return Response.json(
+      { error: "Pilih metode pembayaran dulu." },
+      { status: 400 },
+    );
+  }
+
   const lookup = await lookupRobloxUsername(username);
 
   if (!lookup.ok && lookup.reason === "not_found") {
@@ -54,11 +66,14 @@ export async function POST(request: Request) {
   const verified = lookup.ok;
   const siteUrl = getSiteUrl(request);
   const invoiceId = createInvoiceId();
+  const basePrice = priceIdr(robuxAmount);
 
   const order = await createOrder({
     invoiceId,
     robuxAmount,
-    priceIdr: priceIdr(robuxAmount),
+    priceIdr: basePrice,
+    feeIdr: paymentFeeIdr(basePrice, paymentMethod),
+    paymentMethod: paymentMethod.id,
     robuxUsername: lookup.ok ? lookup.user.name : username,
     robloxUserId: lookup.ok ? lookup.user.id : null,
     robloxDisplayName: lookup.ok ? lookup.user.displayName : null,
@@ -66,8 +81,11 @@ export async function POST(request: Request) {
     contactEmail: null,
     contactWhatsapp: null,
   }).catch((error: unknown) => {
-    // Kasus paling umum: skema Supabase belum dimigrasi / env salah.
-    console.error("[orders] gagal menyimpan pesanan", error);
+    console.error(
+      "[orders] gagal menyimpan pesanan. Cek env Supabase dan pastikan kolom " +
+        "payment_method + fee_idr sudah ada (lihat supabase/schema.sql).",
+      error,
+    );
     return null;
   });
 
