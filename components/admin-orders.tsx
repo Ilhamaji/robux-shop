@@ -185,10 +185,12 @@ export function AdminOrders({ orders }: { orders: Order[] }) {
                 <dt className="text-ink-soft">Total</dt>
                 <dd className="font-bold">{formatIdr(order.price_idr)}</dd>
               </div>
-              <div>
-                <dt className="text-ink-soft">WA</dt>
-                <dd className="font-bold">{order.contact_whatsapp}</dd>
-              </div>
+              {order.contact_whatsapp && (
+                <div>
+                  <dt className="text-ink-soft">WA</dt>
+                  <dd className="font-bold">{order.contact_whatsapp}</dd>
+                </div>
+              )}
             </dl>
             <div className="mt-3 flex flex-wrap gap-2">
               {order.status === "pending" && (
@@ -256,9 +258,11 @@ export function AdminOrders({ orders }: { orders: Order[] }) {
                   <span className="font-mono text-[12px] font-bold">
                     @{order.roblox_username}
                   </span>
-                  <span className="block font-mono text-[11px] text-ink-soft">
-                    {order.contact_whatsapp}
-                  </span>
+                  {order.contact_whatsapp && (
+                    <span className="block font-mono text-[11px] text-ink-soft">
+                      {order.contact_whatsapp}
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-3 font-mono text-[12px]">
                   {formatRobux(order.robux_amount)}

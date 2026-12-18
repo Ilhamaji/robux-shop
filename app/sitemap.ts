@@ -9,11 +9,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
-      url: `${siteConfig.siteUrl}/checkout`,
-      changeFrequency: "weekly",
-      priority: 0.9,
-    },
-    {
       url: `${siteConfig.siteUrl}/order`,
       changeFrequency: "monthly",
       priority: 0.4,

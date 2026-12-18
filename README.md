@@ -1,13 +1,13 @@
 # Robux Shop — Robux via Username
 
-Toko Robux satu halaman: pilih paket, isi username Roblox, bayar lewat Midtrans, lalu pantau status pengiriman. Setelah pembayaran diterima, link grup WhatsApp muncul otomatis di halaman pesanan.
+Toko Robux satu halaman: begitu situs dibuka langsung tampil daftar paket Robux, di bawahnya cek username lalu bayar lewat Midtrans. Setelah pembayaran diterima, link grup WhatsApp muncul otomatis di halaman pesanan.
 
 Referensi alur: Mayoblox. Desain, struktur data, dan kode ditulis ulang dari nol (bukan salinan).
 
 ## Fitur
 
-- **Langsung pilih produk** — 8 paket Robux + jumlah custom (kelipatan 5, min. 20).
-- **Checkout tanpa password** — hanya username Roblox, WhatsApp, dan email opsional.
+- **Daftar paket di halaman pertama** — 8 paket Robux langsung terlihat, plus jumlah custom (kelipatan 5, min. 20).
+- **Isi username saja** — tanpa password, tanpa email, tanpa nomor WhatsApp. Kontak dan komplain lewat grup WhatsApp setelah bayar.
 - **Auto-check username** — validasi ke API publik Roblox saat mengetik: akun ada, bukan banned, avatar, display name, dan umur akun. Server mengecek ulang sebelum order dibuat.
 - **Pembayaran otomatis** — Midtrans Snap: QRIS, GoPay, ShopeePay, VA bank. Harga dihitung ulang di server.
 - **Status pesanan live** — halaman invoice dengan polling, timeline pembayaran → pengiriman, dan fallback sync ke API Midtrans kalau webhook telat.
@@ -66,6 +66,11 @@ Tanpa mengisi env apa pun, aplikasi jalan dalam mode demo:
    - `SUPABASE_SERVICE_ROLE_KEY`: **Settings → API Keys → Secret keys** → reveal & copy (`sb_secret_...`). Boleh juga legacy key `service_role` (`eyJ...`) lewat **View legacy API keys**, tapi yang baru lebih future-proof.
    - Bukan **Publishable key** (`sb_publishable_...`): key itu untuk browser dan akan ditolak RLS.
 4. RLS aktif tanpa policy publik — tabel hanya bisa diakses lewat secret key dari server.
+5. Sudah punya tabel dari versi sebelumnya? Jalankan juga migrasi di bagian akhir `schema.sql`, minimal:
+   ```sql
+   alter table public.orders alter column contact_whatsapp drop not null;
+   ```
+   Tanpa ini insert order akan gagal (`23502`) karena kontak sekarang opsional.
 
 ## Midtrans
 
@@ -82,12 +87,13 @@ Metode pembayaran diatur lewat `MIDTRANS_ENABLED_PAYMENTS`. Default: `other_qris
 
 ## Alur order
 
-1. `POST /api/orders` memvalidasi input, mengecek username ke Roblox, menghitung harga, menyimpan order `pending`, lalu membuat transaksi Snap.
-2. Pembeli diarahkan ke halaman pembayaran Midtrans.
-3. Webhook `POST /api/webhooks/midtrans` mengubah status menjadi `paid` / `expired` / dsb.
-4. Halaman `/order/{invoice}` polling `GET /api/orders/{invoice}/status`. Kalau webhook telat, status di-sync langsung dari API Midtrans.
-5. Link grup WhatsApp tampil saat status sudah `paid`.
-6. Admin menandai `delivered` dari `/admin`, status langsung berubah di halaman pembeli.
+1. Pembeli membuka beranda: daftar paket langsung tampil, lalu form cek username dan pembayaran.
+2. `POST /api/orders` memvalidasi input, mengecek username ke Roblox, menghitung harga, menyimpan order `pending`, lalu membuat transaksi Snap.
+3. Pembeli diarahkan ke halaman pembayaran Midtrans.
+4. Webhook `POST /api/webhooks/midtrans` mengubah status menjadi `paid` / `expired` / dsb.
+5. Halaman `/order/{invoice}` polling `GET /api/orders/{invoice}/status`. Kalau webhook telat, status di-sync langsung dari API Midtrans.
+6. Link grup WhatsApp tampil saat status sudah `paid`.
+7. Admin menandai `delivered` dari `/admin`, status langsung berubah di halaman pembeli.
 
 ## Auto-check Roblox
 
@@ -125,8 +131,8 @@ firebase apphosting:secrets:set ADMIN_TOKEN
 
 ```
 app/
-  page.tsx                     Landing + daftar paket
-  checkout/page.tsx            Checkout
+  page.tsx                     Beranda: daftar paket + cek username + bayar
+  checkout/page.tsx            Redirect lama → /#order
   order/page.tsx               Cari invoice
   order/[invoice]/page.tsx     Status pesanan
   admin/page.tsx               Admin order
@@ -135,7 +141,7 @@ app/
   api/webhooks/midtrans        Webhook pembayaran
   api/roblox/check             Auto-check username
   api/admin/*                  Sesi & update status
-components/                    UI (header, footer, form, receipt)
+components/                    UI (header, footer, form order, receipt)
 lib/                           Config, harga, Roblox, Midtrans, store
 supabase/schema.sql            Skema tabel order
 ```

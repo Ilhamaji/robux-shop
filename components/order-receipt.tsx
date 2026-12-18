@@ -259,10 +259,12 @@ export function OrderReceipt({
             <dt className="text-ink-soft">Paket</dt>
             <dd className="font-bold">{formatRobux(order.robuxAmount)}</dd>
           </div>
-          <div className="flex items-baseline justify-between gap-4">
-            <dt className="text-ink-soft">WhatsApp</dt>
-            <dd className="font-bold">+{order.contactWhatsapp}</dd>
-          </div>
+          {order.contactWhatsapp && (
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-ink-soft">WhatsApp</dt>
+              <dd className="font-bold">+{order.contactWhatsapp}</dd>
+            </div>
+          )}
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-ink-soft">Dibuat</dt>
             <dd className="text-right">{formatDate(order.createdAt)}</dd>
@@ -375,7 +377,7 @@ export function OrderReceipt({
             Kirim invoice dan username Roblox kamu ke admin lewat grup. Jangan
             kirim password atau kode verifikasi ke siapa pun.
           </p>
-          <Link href="/checkout" className="btn btn-ghost btn-sm mt-4 w-full">
+          <Link href="/#order" className="btn btn-ghost btn-sm mt-4 w-full">
             Order lagi
           </Link>
         </div>

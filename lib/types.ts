@@ -22,7 +22,7 @@ export interface Order {
   roblox_display_name: string | null;
   roblox_verified: boolean;
   contact_email: string | null;
-  contact_whatsapp: string;
+  contact_whatsapp: string | null;
   payment_provider: string;
   payment_token: string | null;
   payment_url: string | null;
@@ -40,7 +40,7 @@ export interface CreateOrderInput {
   robloxDisplayName: string | null;
   robloxVerified: boolean;
   contactEmail: string | null;
-  contactWhatsapp: string;
+  contactWhatsapp: string | null;
   priceIdr: number;
   invoiceId: string;
 }
@@ -69,7 +69,7 @@ export interface PublicOrder {
   robloxDisplayName: string | null;
   robloxUserId: number | null;
   robloxVerified: boolean;
-  contactWhatsapp: string;
+  contactWhatsapp: string | null;
   paymentUrl: string | null;
   paidAt: string | null;
   deliveredAt: string | null;

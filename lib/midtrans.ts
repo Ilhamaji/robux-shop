@@ -68,7 +68,7 @@ export async function createSnapTransaction(
     customer_details: {
       first_name: order.roblox_username,
       email: order.contact_email ?? undefined,
-      phone: order.contact_whatsapp,
+      phone: order.contact_whatsapp ?? undefined,
     },
     callbacks: {
       finish: `${siteUrl}/order/${order.invoice_id}`,

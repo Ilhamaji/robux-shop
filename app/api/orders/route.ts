@@ -9,20 +9,7 @@ import { createOrder, updateOrder } from "@/lib/store";
 type OrderRequest = {
   robuxAmount?: unknown;
   username?: unknown;
-  email?: unknown;
-  whatsapp?: unknown;
 };
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-function normalizeWhatsapp(value: unknown) {
-  if (typeof value !== "string") return null;
-  let digits = value.replace(/\D/g, "");
-  if (digits.startsWith("0")) digits = `62${digits.slice(1)}`;
-  if (!digits.startsWith("62") && digits.length <= 13) digits = `62${digits}`;
-  if (digits.length < 10 || digits.length > 16) return null;
-  return digits;
-}
 
 export async function POST(request: Request) {
   const limit = rateLimit(`order:${clientIp(request)}`, 6, 10 * 60_000);
@@ -58,23 +45,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const whatsapp = normalizeWhatsapp(body.whatsapp);
-  if (!whatsapp) {
-    return Response.json(
-      { error: "Nomor WhatsApp tidak valid. Contoh: 081234567890." },
-      { status: 400 },
-    );
-  }
-
-  const email =
-    typeof body.email === "string" && body.email.trim().length > 0
-      ? body.email.trim()
-      : null;
-
-  if (email && !EMAIL_PATTERN.test(email)) {
-    return Response.json({ error: "Format email tidak valid." }, { status: 400 });
-  }
-
   const lookup = await lookupRobloxUsername(username);
 
   if (!lookup.ok && lookup.reason === "not_found") {
@@ -93,9 +63,23 @@ export async function POST(request: Request) {
     robloxUserId: lookup.ok ? lookup.user.id : null,
     robloxDisplayName: lookup.ok ? lookup.user.displayName : null,
     robloxVerified: verified,
-    contactEmail: email,
-    contactWhatsapp: whatsapp,
+    contactEmail: null,
+    contactWhatsapp: null,
+  }).catch((error: unknown) => {
+    // Kasus paling umum: skema Supabase belum dimigrasi / env salah.
+    console.error("[orders] gagal menyimpan pesanan", error);
+    return null;
   });
+
+  if (!order) {
+    return Response.json(
+      {
+        error:
+          "Pesanan gagal disimpan. Coba lagi sebentar lagi atau hubungi admin lewat grup WhatsApp.",
+      },
+      { status: 503 },
+    );
+  }
 
   try {
     const snap = await createSnapTransaction(order, siteUrl);

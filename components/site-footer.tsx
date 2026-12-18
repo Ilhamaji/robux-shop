@@ -38,7 +38,7 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link href="/checkout" className="hover:text-acid">
+              <Link href="/#order" className="hover:text-acid">
                 Checkout
               </Link>
             </li>

@@ -3,7 +3,7 @@ import { Logo } from "./logo";
 
 const links = [
   { href: "/#paket", label: "Paket" },
-  { href: "/#cara-order", label: "Cara order" },
+  { href: "/#faq", label: "FAQ" },
   { href: "/order", label: "Cek pesanan" },
 ];
 
@@ -36,7 +36,7 @@ export function SiteHeader() {
             Cek order
           </Link>
           <Link
-            href="/checkout"
+            href="/#order"
             className="btn btn-primary btn-sm whitespace-nowrap sm:px-4 sm:py-2.5"
           >
             <span className="sm:hidden">Beli</span>

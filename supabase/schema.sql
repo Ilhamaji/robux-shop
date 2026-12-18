@@ -26,7 +26,7 @@ create table if not exists public.orders (
   roblox_display_name text,
   roblox_verified boolean not null default false,
   contact_email text,
-  contact_whatsapp text not null,
+  contact_whatsapp text,
   payment_provider text not null default 'midtrans',
   payment_token text,
   payment_url text,
@@ -62,6 +62,9 @@ create trigger orders_touch_updated_at
   for each row execute function public.touch_updated_at();
 
 alter table public.orders enable row level security;
+
+-- Migrasi untuk database yang dibuat sebelum kontak jadi opsional.
+alter table public.orders alter column contact_whatsapp drop not null;
 
 -- Sengaja tidak ada policy: anon/authenticated tidak boleh baca/tulis.
 -- Server memakai service role key yang melewati RLS.

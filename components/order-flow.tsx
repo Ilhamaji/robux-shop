@@ -1,0 +1,490 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { robuxPackages, siteConfig } from "@/lib/config";
+import {
+  MAX_ROBUX,
+  MIN_ROBUX,
+  ROBUX_STEP,
+  formatIdr,
+  isValidRobuxAmount,
+  normalizeRobuxAmount,
+  priceIdr,
+  pricePerRobux,
+} from "@/lib/pricing";
+import type { RobloxUser } from "@/lib/types";
+
+type CheckState =
+  | { status: "idle" }
+  | { status: "checking" }
+  | { status: "ok"; user: RobloxUser }
+  | { status: "error"; message: string; reason?: string };
+
+const paymentChips = ["QRIS", "GoPay", "ShopeePay", "Virtual account"];
+
+function StepHeader({ number, title, hint }: { number: string; title: string; hint: string }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b-2 border-line pb-3">
+      <span className="font-mono text-xs font-bold tracking-[0.18em] text-ink-soft">
+        {number}
+      </span>
+      <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+      <span className="ml-auto hidden font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft sm:block">
+        {hint}
+      </span>
+    </div>
+  );
+}
+
+export function OrderFlow() {
+  const searchParams = useSearchParams();
+  const amountParam = Number(searchParams.get("amount"));
+  const initialAmount =
+    Number.isFinite(amountParam) && amountParam > 0
+      ? normalizeRobuxAmount(amountParam)
+      : 1000;
+
+  const [username, setUsername] = useState("");
+  const [amountInput, setAmountInput] = useState(String(initialAmount));
+  const [agreed, setAgreed] = useState(false);
+  const [check, setCheck] = useState<CheckState>({ status: "idle" });
+  const [attempt, setAttempt] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const sequence = useRef(0);
+
+  const cleanUsername = username.trim().replace(/^@+/, "");
+  const amount = Number(amountInput);
+  const amountValid = isValidRobuxAmount(amount);
+  const price = amountValid ? priceIdr(amount) : 0;
+
+  useEffect(() => {
+    if (cleanUsername.length < 3) return;
+
+    const current = ++sequence.current;
+    const timer = setTimeout(
+      async () => {
+        setCheck({ status: "checking" });
+        try {
+          const response = await fetch(
+            `/api/roblox/check?username=${encodeURIComponent(cleanUsername)}`,
+          );
+          const data = await response.json();
+          if (sequence.current !== current) return;
+
+          if (data.ok) {
+            setCheck({ status: "ok", user: data.user as RobloxUser });
+          } else {
+            setCheck({
+              status: "error",
+              message: data.message ?? "Username tidak bisa dicek.",
+              reason: data.reason,
+            });
+          }
+        } catch {
+          if (sequence.current !== current) return;
+          setCheck({
+            status: "error",
+            message: "Gagal menghubungi server. Coba lagi.",
+            reason: "unavailable",
+          });
+        }
+      },
+      attempt > 0 ? 0 : 650,
+    );
+
+    return () => clearTimeout(timer);
+  }, [cleanUsername, attempt]);
+
+  const canSubmit =
+    amountValid && check.status === "ok" && agreed && !submitting;
+
+  const accountYear = useMemo(() => {
+    if (check.status !== "ok" || !check.user.created) return null;
+    const year = new Date(check.user.created).getFullYear();
+    return Number.isNaN(year) ? null : year;
+  }, [check]);
+
+  function setAmount(value: number) {
+    setAmountInput(String(normalizeRobuxAmount(value)));
+  }
+
+  function selectPackage(value: number) {
+    setAmount(value);
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      document
+        .getElementById("order")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+
+    if (!canSubmit) {
+      setFormError("Lengkapi username Roblox dan jumlah Robux dulu.");
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          robuxAmount: amount,
+          username: cleanUsername,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setFormError(data.error ?? "Gagal membuat pesanan.");
+        setSubmitting(false);
+        return;
+      }
+
+      window.location.assign(data.redirectUrl as string);
+    } catch {
+      setFormError("Koneksi terputus. Coba lagi.");
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <>
+      <div id="paket" className="mt-7 scroll-mt-24">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-base font-bold">Daftar paket Robux</h2>
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
+            Harga final, sudah termasuk biaya
+          </p>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {robuxPackages.map((pack) => {
+            const active = amount === pack.amount;
+            return (
+              <button
+                key={pack.amount}
+                type="button"
+                onClick={() => selectPackage(pack.amount)}
+                aria-pressed={active}
+                className={`relative flex flex-col border-2 border-line p-4 text-left transition-[transform,background-color,color] duration-150 hover:-translate-y-0.5 ${
+                  active
+                    ? "bg-ink text-paper shadow-[4px_4px_0_0_var(--color-acid)]"
+                    : pack.highlight
+                      ? "bg-acid hover:bg-acid-deep"
+                      : "bg-surface hover:bg-acid/40"
+                }`}
+              >
+                {pack.highlight && !active && (
+                  <span className="chip absolute -top-3 right-3 bg-ink text-paper">
+                    Paling laris
+                  </span>
+                )}
+                <span
+                  className={`font-mono text-[10px] uppercase tracking-[0.18em] ${
+                    active ? "text-paper/60" : "text-ink-soft"
+                  }`}
+                >
+                  Paket
+                </span>
+                <span className="mt-1 font-mono text-2xl font-black tracking-tight sm:text-3xl">
+                  {new Intl.NumberFormat("id-ID").format(pack.amount)}
+                </span>
+                <span className="text-xs font-bold">Robux</span>
+                <span className="mt-3 text-sm font-bold">
+                  {formatIdr(priceIdr(pack.amount))}
+                </span>
+                <span
+                  className={`text-[11px] ${
+                    active ? "text-paper/60" : "text-ink-soft"
+                  }`}
+                >
+                  {pricePerRobux(pack.amount)} / R$
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="sm:w-72">
+            <label htmlFor="amount" className="field-label">
+              Jumlah lain
+            </label>
+            <div className="flex items-stretch gap-2">
+              <button
+                type="button"
+                onClick={() => setAmount((Number(amountInput) || MIN_ROBUX) - ROBUX_STEP)}
+                className="btn btn-ghost w-11 shrink-0 px-0"
+                aria-label="Kurangi jumlah Robux"
+              >
+                &minus;
+              </button>
+              <input
+                id="amount"
+                name="amount"
+                type="number"
+                inputMode="numeric"
+                min={MIN_ROBUX}
+                max={MAX_ROBUX}
+                step={ROBUX_STEP}
+                value={amountInput}
+                onChange={(event) => setAmountInput(event.target.value)}
+                aria-invalid={!amountValid}
+                aria-describedby="amount-help"
+                className="field text-center font-mono text-lg font-bold"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setAmount((Number(amountInput) || MIN_ROBUX) + ROBUX_STEP)}
+                className="btn btn-ghost w-11 shrink-0 px-0"
+                aria-label="Tambah jumlah Robux"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <p id="amount-help" className="text-xs leading-relaxed text-ink-soft">
+            <span className={amountValid ? "" : "font-semibold text-danger"}>
+              Minimal {MIN_ROBUX} R$, kelipatan {ROBUX_STEP}, maksimal{" "}
+              {MAX_ROBUX.toLocaleString("id-ID")} R$.
+            </span>
+            <span className="mt-1 block font-mono text-[11px] text-ink">
+              {amountValid ? formatIdr(price) : "—"}
+            </span>
+          </p>
+        </div>
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        className="mt-10 grid scroll-mt-24 items-start gap-4 lg:grid-cols-[1fr_360px] lg:gap-6"
+        id="order"
+        noValidate
+      >
+        <div className="space-y-4">
+          <section className="panel p-5 sm:p-6">
+            <StepHeader number="01" title="Cek username Roblox" hint="Tanpa password" />
+
+            <label htmlFor="username" className="field-label">
+              Username Roblox
+            </label>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              inputMode="text"
+              autoComplete="off"
+              spellCheck={false}
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value);
+                setCheck({ status: "idle" });
+                setAttempt(0);
+              }}
+              placeholder="builderman"
+              aria-invalid={check.status === "error"}
+              aria-describedby="username-help"
+              className="field"
+              required
+            />
+            <p id="username-help" className="mt-2 text-xs text-ink-soft">
+              Pakai username, bukan display name. Boleh diawali @.
+            </p>
+
+            <div className="mt-3" aria-live="polite">
+              {check.status === "checking" && (
+                <p className="flex items-center gap-2 border-2 border-line bg-paper px-3 py-2 text-sm">
+                  <span aria-hidden="true" className="h-2 w-2 animate-pulse bg-ink" />
+                  Mengecek ke sistem Roblox&hellip;
+                </p>
+              )}
+
+              {check.status === "ok" && (
+                <div className="flex items-center gap-3 border-2 border-line bg-acid px-3 py-2.5">
+                  {check.user.avatarUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={check.user.avatarUrl}
+                      alt={`Avatar ${check.user.name}`}
+                      width={40}
+                      height={40}
+                      className="h-10 w-10 border-2 border-line bg-surface"
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold">
+                      {check.user.displayName}
+                      <span className="ml-1 font-mono text-xs font-normal text-ink-soft">
+                        @{check.user.name}
+                      </span>
+                    </p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.1em]">
+                      Akun ditemukan
+                      {accountYear ? ` · sejak ${accountYear}` : ""}
+                      {check.user.hasVerifiedBadge ? " · verified" : ""}
+                    </p>
+                  </div>
+                  <span className="stamp ml-auto hidden text-success sm:block">OK</span>
+                </div>
+              )}
+
+              {check.status === "error" && (
+                <div
+                  className={`border-2 px-3 py-2.5 text-sm ${
+                    check.reason === "unavailable"
+                      ? "border-line bg-paper text-ink"
+                      : "border-danger bg-danger/5 text-danger"
+                  }`}
+                >
+                  <p>{check.message}</p>
+                  {check.reason === "unavailable" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheck({ status: "checking" });
+                        setAttempt((value) => value + 1);
+                      }}
+                      className="btn btn-ghost btn-sm mt-2"
+                    >
+                      Coba cek lagi
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="panel p-5 sm:p-6">
+            <StepHeader number="02" title="Pembayaran" hint="Otomatis lewat Midtrans" />
+
+            <ul className="flex flex-wrap gap-2">
+              {paymentChips.map((method) => (
+                <li key={method} className="chip bg-paper">
+                  {method}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+              Setelah menekan bayar, kamu diarahkan ke halaman Midtrans untuk
+              memilih metode dan menyelesaikan pembayaran. Data pembayaran tidak
+              disimpan di situs ini.
+            </p>
+
+            <label className="mt-4 flex cursor-pointer items-start gap-3 border-t-2 border-line pt-4 text-sm leading-relaxed">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(event) => setAgreed(event.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-ink)]"
+                required
+              />
+              <span>
+                Saya sudah cek username dan tipe akun Roblox saya. Robux dikirim
+                ke username di atas dan tidak bisa dibatalkan setelah diproses.
+              </span>
+            </label>
+
+            {formError && (
+              <p
+                role="alert"
+                className="mt-4 border-2 border-danger bg-danger/5 px-3 py-2 text-sm text-danger"
+              >
+                {formError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className="btn btn-primary mt-4 w-full"
+            >
+              {submitting ? "Membuat pembayaran…" : `Bayar ${formatIdr(price)}`}
+            </button>
+
+            <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-soft">
+              Pembayaran aman lewat Midtrans. Link grup WhatsApp langsung muncul
+              di halaman pesanan setelah pembayaran diterima.
+            </p>
+          </section>
+        </div>
+
+        <aside className="lg:sticky lg:top-24">
+          <div className="ticket p-5">
+            <div className="flex items-center justify-between gap-3 border-b-2 border-line pb-3">
+              <h2 className="font-mono text-[11px] uppercase tracking-[0.18em]">
+                Ringkasan
+              </h2>
+              <span className="chip bg-acid">Tanpa password</span>
+            </div>
+
+            <dl className="mt-4 space-y-2.5 font-mono text-[13px]">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-ink-soft">Paket</dt>
+                <dd className="font-bold">
+                  {amountValid
+                    ? `${new Intl.NumberFormat("id-ID").format(amount)} R$`
+                    : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-ink-soft">Akun</dt>
+                <dd className="truncate font-bold">
+                  {cleanUsername ? `@${cleanUsername}` : "—"}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-ink-soft">Harga</dt>
+                <dd className="font-bold">{formatIdr(price)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-ink-soft">Biaya admin</dt>
+                <dd className="font-bold">Termasuk</dd>
+              </div>
+              <div className="dashed-rule" />
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-ink-soft">Total</dt>
+                <dd className="text-xl font-black">{formatIdr(price)}</dd>
+              </div>
+            </dl>
+
+            <div className="mt-5 border-2 border-line bg-acid p-3">
+              <p className="text-sm font-bold leading-snug">
+                Robux dikirim ke username{" "}
+                <span className="font-mono">
+                  {cleanUsername ? `@${cleanUsername}` : "kamu"}
+                </span>
+                .
+              </p>
+              <p className="mt-1 text-xs leading-relaxed">
+                Pastikan username benar. Salah username berarti Robux nyasar.
+              </p>
+            </div>
+
+            <p className="mt-4 text-[11px] leading-relaxed text-ink-soft">
+              Butuh bantuan sebelum bayar?{" "}
+              <a
+                href={siteConfig.whatsappGroupUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link-underline font-semibold"
+              >
+                Masuk grup WhatsApp
+              </a>
+            </p>
+          </div>
+        </aside>
+      </form>
+    </>
+  );
+}

@@ -33,14 +33,14 @@ export default function OrderSearchPage() {
         <div className="py-4">
           <h2 className="text-sm font-bold">Invoice-nya di mana?</h2>
           <p className="mt-1 text-sm text-ink-soft">
-            Ada di halaman setelah kamu menekan tombol bayar, dan di email kalau
-            kamu mengisinya.
+            Ada di halaman setelah kamu menekan tombol bayar. Salin atau
+            screenshot halaman itu.
           </p>
         </div>
         <div className="py-4">
           <h2 className="text-sm font-bold">Belum pernah order?</h2>
           <p className="mt-1 text-sm text-ink-soft">
-            <Link href="/checkout" className="link-underline font-semibold">
+            <Link href="/#order" className="link-underline font-semibold">
               Mulai dari sini
             </Link>{" "}
             atau masuk{" "}
