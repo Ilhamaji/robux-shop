@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { OrderReceipt } from "@/components/order-receipt";
@@ -58,6 +59,8 @@ async function OrderDetail({
   params: Promise<{ invoice: string }>;
 }) {
   const { invoice } = await params;
+  // Status pesanan harus diambil saat request, bukan di-prerender.
+  await connection();
 
   if (!isValidInvoiceId(invoice)) {
     return <InvoiceNotFound invoice={invoice} />;
