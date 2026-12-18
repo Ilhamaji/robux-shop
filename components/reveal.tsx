@@ -2,15 +2,75 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
 /**
- * Muncul halus saat elemen masuk viewport. Children tetap dirender di server,
- * animasi hanya direkatkan dari sisi client.
+ * 21st.dev "spotlight card": border glow yang mengikuti kursor.
+ * `children` tetap dirender di server; interaksi hanya di client.
  */
+export function SpotlightCard({
+  children,
+  className,
+  active = false,
+}: {
+  children: ReactNode;
+  className?: string;
+  active?: boolean;
+}) {
+  return (
+    <div
+      className={cn("spotlight-border", className)}
+      data-active={active ? "true" : "false"}
+      onMouseMove={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        event.currentTarget.style.setProperty(
+          "--mx",
+          `${event.clientX - rect.left}px`,
+        );
+        event.currentTarget.style.setProperty(
+          "--my",
+          `${event.clientY - rect.top}px`,
+        );
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** 21st.dev "glare card": kilau halus mengikuti kursor. */
+export function GlareCard({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn("glare", className)}
+      onMouseMove={(event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        event.currentTarget.style.setProperty(
+          "--mx",
+          `${event.clientX - rect.left}px`,
+        );
+        event.currentTarget.style.setProperty(
+          "--my",
+          `${event.clientY - rect.top}px`,
+        );
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** 21st.dev "reveal": fade + slide saat masuk viewport. */
 export function Reveal({
   children,
   delay = 0,
-  y = 18,
+  y = 20,
   className,
   once = true,
 }: {

@@ -52,7 +52,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#c6f24e",
+  themeColor: "#0b0c10",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -64,7 +64,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         <a
           href="#konten"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:border-2 focus:border-line focus:bg-acid focus:px-3 focus:py-2 focus:text-sm focus:font-bold"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-acid focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-paper"
         >
           Lompat ke konten
         </a>

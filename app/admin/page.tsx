@@ -40,7 +40,7 @@ async function AdminGate() {
 export default function AdminPage() {
   return (
     <div className="mx-auto w-full max-w-[1200px] px-4 py-10 sm:px-6 md:py-14">
-      <p className="chip bg-surface">Internal</p>
+      <p className="chip chip-acid">Internal</p>
       <h1 className="mt-4 text-3xl font-black tracking-[-0.035em]">
         Admin pesanan
       </h1>
@@ -52,7 +52,7 @@ export default function AdminPage() {
       <div className="mt-8">
         <Suspense
           fallback={
-            <div className="panel h-72 animate-pulse bg-surface" aria-hidden="true" />
+            <div className="panel h-72 animate-pulse" aria-hidden="true" />
           }
         >
           <AdminGate />

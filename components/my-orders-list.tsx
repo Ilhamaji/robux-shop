@@ -107,7 +107,7 @@ export function MyOrdersList() {
 
   return (
     <div className="panel mt-8 overflow-hidden">
-      <div className="flex items-baseline justify-between gap-3 border-b-2 border-line px-5 py-3.5 sm:px-6">
+      <div className="flex items-baseline justify-between gap-3 border-b border-line/70 px-5 py-3.5 sm:px-6">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
           Pesananmu
         </p>
@@ -116,7 +116,7 @@ export function MyOrdersList() {
         </p>
       </div>
 
-      <ul className="divide-y-2 divide-line/10">
+      <ul className="divide-y divide-line/70">
         {orders.map((order) => {
           const meta =
             order.status === "unknown" ? null : statusMeta[order.status];
@@ -137,12 +137,12 @@ export function MyOrdersList() {
                 <span
                   className={`chip ${
                     meta === null
-                      ? "bg-paper text-ink-soft"
+                      ? "text-ink-soft"
                       : meta.tone === "ok"
-                        ? "bg-acid text-ink"
+                        ? "border-acid/50 bg-acid/12 text-acid"
                         : meta.tone === "fail"
-                          ? "bg-danger text-paper"
-                          : "bg-paper text-ink"
+                          ? "border-danger/50 bg-danger/10 text-danger"
+                          : "text-ink"
                   }`}
                 >
                   {meta ? meta.label : "Tidak ditemukan"}

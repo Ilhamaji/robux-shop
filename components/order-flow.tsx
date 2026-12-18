@@ -3,6 +3,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  BadgeCheck,
+  Check,
+  CircleAlert,
+  Coins,
+  Copy,
+  Gem,
+  Landmark,
+  LoaderCircle,
+  MessageCircle,
+  Minus,
+  Plus,
+  QrCode,
+  ShieldCheck,
+} from "lucide-react";
 import { robuxPackages, siteConfig } from "@/lib/config";
 import {
   MAX_QTY,
@@ -18,6 +33,7 @@ import {
 import { feeSummary, getPaymentOption, paymentOptions } from "@/lib/payment-options";
 import { saveInvoice } from "@/lib/my-orders";
 import type { RobloxUser } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type CheckState =
   | { status: "idle" }
@@ -26,7 +42,7 @@ type CheckState =
   | { status: "error"; message: string; reason?: string };
 
 const formatNumber = (value: number) => new Intl.NumberFormat("id-ID").format(value);
-const spring = { type: "spring" as const, stiffness: 380, damping: 30 };
+const ease = [0.22, 1, 0.36, 1] as const;
 
 function StepHeader({
   number,
@@ -40,13 +56,16 @@ function StepHeader({
   done?: boolean;
 }) {
   return (
-    <div className="mb-4 flex items-center gap-3 border-b-2 border-line pb-3">
+    <div className="mb-4 flex items-center gap-3">
       <span
-        className={`grid h-7 w-7 shrink-0 place-items-center border-2 border-line font-mono text-[11px] font-bold transition-colors duration-300 ${
-          done ? "bg-acid text-ink" : "bg-paper text-ink-soft"
-        }`}
+        className={cn(
+          "grid h-8 w-8 shrink-0 place-items-center rounded-full border font-mono text-[11px] font-bold transition-all duration-300",
+          done
+            ? "border-acid bg-acid text-paper shadow-[0_0_18px_-4px_rgba(198,242,78,0.9)]"
+            : "border-line/70 bg-paper/60 text-ink-soft",
+        )}
       >
-        {done ? "✓" : number}
+        {done ? <Check className="h-4 w-4" aria-hidden="true" /> : number}
       </span>
       <h2 className="text-lg font-bold tracking-tight">{title}</h2>
       <span className="ml-auto hidden font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft sm:block">
@@ -74,6 +93,7 @@ export function OrderFlow() {
   const [attempt, setAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const sequence = useRef(0);
 
   const cleanUsername = username.trim().replace(/^@+/, "");
@@ -138,7 +158,7 @@ export function OrderFlow() {
     : {
         initial: { opacity: 0, y: 12 },
         animate: { opacity: 1, y: 0 },
-        transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] as const },
+        transition: { duration: 0.3, ease },
       };
 
   function selectPackage(value: number) {
@@ -196,11 +216,32 @@ export function OrderFlow() {
     }
   }
 
+  function copySummary() {
+    const text = [
+      `Paket: ${formatNumber(packageAmount)} R$ × ${quantity}`,
+      `Total Robux: ${formatNumber(amount)} R$`,
+      `Username: @${cleanUsername}`,
+      `Harga: ${formatIdr(price)}`,
+      `Biaya: ${method ? `${method.label} ${formatIdr(fee)}` : "-"}`,
+      `Total: ${formatIdr(total)}`,
+    ].join("\n");
+    navigator.clipboard?.writeText(text).then(
+      () => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1600);
+      },
+      () => undefined,
+    );
+  }
+
   return (
     <>
-      <div id="paket" className="mt-7 scroll-mt-24">
+      <div id="paket" className="mt-8 scroll-mt-24">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="text-base font-bold">Daftar paket Robux</h2>
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <Gem className="h-4 w-4 text-acid" aria-hidden="true" />
+            Daftar paket Robux
+          </h2>
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
             Harga paket, belum termasuk biaya metode
           </p>
@@ -220,42 +261,43 @@ export function OrderFlow() {
                 transition={{
                   duration: 0.35,
                   delay: Math.min(index * 0.045, 0.3),
-                  ease: [0.22, 1, 0.36, 1],
+                  ease,
                 }}
                 whileHover={reduce ? undefined : { y: -3 }}
                 whileTap={reduce ? undefined : { scale: 0.985 }}
-                className={`card-select relative flex flex-col border-2 border-line p-4 text-left ${
+                className={cn(
+                  "glare group relative flex flex-col overflow-hidden rounded-[var(--radius-card)] border p-4 text-left transition-colors duration-300",
                   active
-                    ? "bg-ink text-paper shadow-[6px_6px_0_0_var(--color-acid)]"
+                    ? "border-acid/80 bg-gradient-to-b from-acid/20 to-surface shadow-[0_18px_40px_-20px_rgba(198,242,78,0.7)]"
                     : pack.highlight
-                      ? "bg-acid shadow-[4px_4px_0_0_var(--color-line)] hover:bg-acid-deep"
-                      : "bg-surface shadow-[4px_4px_0_0_rgba(20,23,26,0.12)] hover:bg-acid/40"
-                }`}
+                      ? "border-gold/50 bg-gradient-to-b from-gold/15 to-surface hover:border-gold/80"
+                      : "border-line/70 bg-surface/80 hover:border-ink/30",
+                )}
               >
                 {pack.highlight && !active && (
-                  <span className="chip absolute -top-3 right-3 bg-ink text-paper">
+                  <span className="chip absolute right-3 top-3 border-gold/50 bg-gold/15 text-gold">
                     Paling laris
                   </span>
                 )}
-                <span
-                  className={`font-mono text-[10px] uppercase tracking-[0.18em] ${
-                    active ? "text-paper/60" : "text-ink-soft"
-                  }`}
-                >
+                {active && (
+                  <span
+                    className="absolute right-3 top-3 grid h-6 w-6 place-items-center rounded-full bg-acid text-paper shadow-[0_0_16px_-2px_rgba(198,242,78,0.9)]"
+                    aria-hidden="true"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                )}
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
                   Paket
                 </span>
                 <span className="mt-1 font-mono text-2xl font-black tracking-tight sm:text-3xl">
                   {formatNumber(pack.amount)}
                 </span>
-                <span className="text-xs font-bold">Robux</span>
+                <span className="text-xs font-bold text-ink-soft">Robux</span>
                 <span className="mt-3 text-sm font-bold">
                   {formatIdr(priceIdr(pack.amount))}
                 </span>
-                <span
-                  className={`text-[11px] ${
-                    active ? "text-paper/60" : "text-ink-soft"
-                  }`}
-                >
+                <span className="text-[11px] text-ink-soft">
                   {pricePerRobux(pack.amount)} / R$
                 </span>
                 <AnimatePresence initial={false}>
@@ -265,7 +307,7 @@ export function OrderFlow() {
                       initial={reduce ? false : { opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: "auto" }}
                       exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      transition={{ duration: 0.22, ease }}
                       className="overflow-hidden font-mono text-[10px] uppercase tracking-[0.08em] text-acid md:mt-1"
                     >
                       × {quantity} = {formatIdr(price)}
@@ -286,10 +328,10 @@ export function OrderFlow() {
               <button
                 type="button"
                 onClick={() => changeQuantity(-1)}
-                className="btn btn-ghost w-11 shrink-0 px-0 text-base"
+                className="btn btn-ghost w-11 shrink-0 px-0"
                 aria-label="Kurangi jumlah beli"
               >
-                &minus;
+                <Minus className="h-4 w-4" aria-hidden="true" />
               </button>
               <input
                 id="quantity"
@@ -303,16 +345,16 @@ export function OrderFlow() {
                 onChange={(event) => setQtyInput(event.target.value)}
                 aria-invalid={!quantityValid}
                 aria-describedby="quantity-help"
-                className="field text-center font-mono text-lg font-bold"
+                className="field rounded-full text-center font-mono text-lg font-bold"
                 required
               />
               <button
                 type="button"
                 onClick={() => changeQuantity(1)}
-                className="btn btn-ghost w-11 shrink-0 px-0 text-base"
+                className="btn btn-ghost w-11 shrink-0 px-0"
                 aria-label="Tambah jumlah beli"
               >
-                +
+                <Plus className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -348,25 +390,33 @@ export function OrderFlow() {
             <label htmlFor="username" className="field-label">
               Username Roblox
             </label>
-            <input
-              id="username"
-              name="username"
-              type="text"
-              inputMode="text"
-              autoComplete="off"
-              spellCheck={false}
-              value={username}
-              onChange={(event) => {
-                setUsername(event.target.value);
-                setCheck({ status: "idle" });
-                setAttempt(0);
-              }}
-              placeholder="builderman"
-              aria-invalid={check.status === "error"}
-              aria-describedby="username-help"
-              className="field"
-              required
-            />
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-mono text-sm text-ink-soft"
+              >
+                @
+              </span>
+              <input
+                id="username"
+                name="username"
+                type="text"
+                inputMode="text"
+                autoComplete="off"
+                spellCheck={false}
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  setCheck({ status: "idle" });
+                  setAttempt(0);
+                }}
+                placeholder="builderman"
+                aria-invalid={check.status === "error"}
+                aria-describedby="username-help"
+                className="field pl-9"
+                required
+              />
+            </div>
             <p id="username-help" className="mt-2 text-xs text-ink-soft">
               Pakai username, bukan display name. Boleh diawali @.
             </p>
@@ -377,11 +427,11 @@ export function OrderFlow() {
                   <motion.p
                     key="checking"
                     {...fadeUp}
-                    className="flex items-center gap-2 border-2 border-line bg-paper px-3 py-2 text-sm"
+                    className="flex items-center gap-2 rounded-xl border border-line/70 bg-paper/50 px-3 py-2.5 text-sm text-ink-soft"
                   >
-                    <span
+                    <LoaderCircle
+                      className="h-4 w-4 animate-spin text-acid"
                       aria-hidden="true"
-                      className="h-2 w-2 animate-pulse bg-ink"
                     />
                     Mengecek ke sistem Roblox&hellip;
                   </motion.p>
@@ -391,7 +441,7 @@ export function OrderFlow() {
                   <motion.div
                     key="ok"
                     {...fadeUp}
-                    className="flex items-center gap-3 border-2 border-line bg-acid px-3 py-2.5"
+                    className="flex items-center gap-3 rounded-xl border border-acid/60 bg-acid/10 px-3 py-2.5"
                   >
                     {check.user.avatarUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -400,7 +450,7 @@ export function OrderFlow() {
                         alt={`Avatar ${check.user.name}`}
                         width={40}
                         height={40}
-                        className="h-10 w-10 border-2 border-line bg-surface"
+                        className="h-10 w-10 rounded-lg border border-acid/40 bg-surface object-cover"
                         referrerPolicy="no-referrer"
                       />
                     )}
@@ -411,15 +461,13 @@ export function OrderFlow() {
                           @{check.user.name}
                         </span>
                       </p>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.1em]">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-acid">
                         Akun ditemukan
                         {accountYear ? ` · sejak ${accountYear}` : ""}
                         {check.user.hasVerifiedBadge ? " · verified" : ""}
                       </p>
                     </div>
-                    <span className="stamp ml-auto hidden text-success sm:block">
-                      OK
-                    </span>
+                    <BadgeCheck className="ml-auto hidden h-5 w-5 text-acid sm:block" aria-hidden="true" />
                   </motion.div>
                 )}
 
@@ -427,13 +475,17 @@ export function OrderFlow() {
                   <motion.div
                     key="error"
                     {...fadeUp}
-                    className={`border-2 px-3 py-2.5 text-sm ${
+                    className={cn(
+                      "rounded-xl border px-3 py-2.5 text-sm",
                       check.reason === "unavailable"
-                        ? "border-line bg-paper text-ink"
-                        : "border-danger bg-danger/5 text-danger"
-                    }`}
+                        ? "border-line/70 bg-paper/50 text-ink"
+                        : "border-danger/60 bg-danger/10 text-danger",
+                    )}
                   >
-                    <p>{check.message}</p>
+                    <p className="flex items-start gap-2">
+                      <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                      {check.message}
+                    </p>
                     {check.reason === "unavailable" && (
                       <button
                         type="button"
@@ -468,15 +520,17 @@ export function OrderFlow() {
                   const optionFee = amountValid
                     ? paymentFeeIdr(price, option)
                     : 0;
+                  const Icon = option.id === "qris" ? QrCode : Landmark;
 
                   return (
                     <label
                       key={option.id}
-                      className={`card-select relative flex cursor-pointer items-start gap-2.5 border-2 border-line p-3 ${
+                      className={cn(
+                        "glare relative flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-all duration-300",
                         active
-                          ? "bg-acid shadow-[4px_4px_0_0_var(--color-line)]"
-                          : "bg-paper hover:bg-acid/30"
-                      }`}
+                          ? "border-acid bg-acid/12 shadow-[0_0_0_1px_rgba(198,242,78,0.5),0_16px_40px_-24px_rgba(198,242,78,0.8)]"
+                          : "border-line/70 bg-paper/50 hover:border-ink/30",
+                      )}
                     >
                       <input
                         type="radio"
@@ -484,8 +538,18 @@ export function OrderFlow() {
                         value={option.id}
                         checked={active}
                         onChange={() => setMethodId(option.id)}
-                        className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-ink)]"
+                        className="sr-only"
                       />
+                      <span
+                        className={cn(
+                          "grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors",
+                          active
+                            ? "border-acid bg-acid text-paper"
+                            : "border-line/70 bg-surface text-ink-soft",
+                        )}
+                      >
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-2">
                           <span className="text-sm font-bold">{option.label}</span>
@@ -497,10 +561,21 @@ export function OrderFlow() {
                           {option.hint}
                         </span>
                         {optionFee > 0 && (
-                          <span className="mt-1 block font-mono text-[11px] font-bold">
+                          <span className="mt-1 block font-mono text-[11px] font-bold text-acid">
                             + {formatIdr(optionFee)}
                           </span>
                         )}
+                      </span>
+                      <span
+                        className={cn(
+                          "mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors",
+                          active
+                            ? "border-acid bg-acid text-paper"
+                            : "border-line",
+                        )}
+                        aria-hidden="true"
+                      >
+                        {active && <Check className="h-3 w-3" />}
                       </span>
                     </label>
                   );
@@ -514,12 +589,12 @@ export function OrderFlow() {
               pembayaran tidak disimpan di situs ini.
             </p>
 
-            <label className="mt-4 flex cursor-pointer items-start gap-3 border-t-2 border-line pt-4 text-sm leading-relaxed">
+            <label className="mt-4 flex cursor-pointer items-start gap-3 border-t border-line/70 pt-4 text-sm leading-relaxed">
               <input
                 type="checkbox"
                 checked={agreed}
                 onChange={(event) => setAgreed(event.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-ink)]"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-acid)]"
                 required
               />
               <span>
@@ -534,8 +609,9 @@ export function OrderFlow() {
                   key="form-error"
                   role="alert"
                   {...fadeUp}
-                  className="mt-4 border-2 border-danger bg-danger/5 px-3 py-2 text-sm text-danger"
+                  className="mt-4 flex items-start gap-2 rounded-xl border border-danger/60 bg-danger/10 px-3 py-2.5 text-sm text-danger"
                 >
+                  <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   {formError}
                 </motion.p>
               )}
@@ -546,12 +622,20 @@ export function OrderFlow() {
               disabled={!canSubmit}
               whileHover={canSubmit && !reduce ? { y: -2 } : undefined}
               whileTap={canSubmit && !reduce ? { scale: 0.985 } : undefined}
-              className="btn btn-primary mt-4 w-full"
+              className="btn btn-primary mt-4 w-full py-3.5 text-[15px]"
             >
-              {submitting ? "Membuat pembayaran…" : `Bayar ${formatIdr(total)}`}
+              {submitting ? (
+                <>
+                  <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Membuat pembayaran…
+                </>
+              ) : (
+                `Bayar ${formatIdr(total)}`
+              )}
             </motion.button>
 
-            <p className="mt-3 text-center text-[11px] leading-relaxed text-ink-soft">
+            <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[11px] leading-relaxed text-ink-soft">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden="true" />
               Pembayaran aman lewat Midtrans. Link grup WhatsApp langsung muncul
               di halaman pesanan setelah pembayaran diterima.
             </p>
@@ -559,82 +643,107 @@ export function OrderFlow() {
         </div>
 
         <aside className="lg:sticky lg:top-24">
-          <div className="ticket p-5">
-            <div className="flex items-center justify-between gap-3 border-b-2 border-line pb-3">
-              <h2 className="font-mono text-[11px] uppercase tracking-[0.18em]">
+          <div className="panel overflow-hidden">
+            <div className="aurora relative flex items-center justify-between gap-3 border-b border-line/70 px-5 py-4">
+              <h2 className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em]">
+                <Coins className="h-4 w-4 text-acid" aria-hidden="true" />
                 Ringkasan
               </h2>
-              <span className="chip bg-acid">Tanpa password</span>
+              <span className="chip chip-acid">
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                Tanpa password
+              </span>
             </div>
 
-            <dl className="mt-4 space-y-2.5 font-mono text-[13px]">
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">Paket</dt>
-                <dd className="font-bold">{formatNumber(packageAmount)} R$</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">Jumlah beli</dt>
-                <dd className="font-bold">
-                  {quantityValid ? `× ${formatNumber(quantity)}` : "—"}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">Total Robux</dt>
-                <dd className="font-bold">
-                  {amountValid ? `${formatNumber(amount)} R$` : "—"}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">Akun</dt>
-                <dd className="truncate font-bold">
-                  {cleanUsername ? `@${cleanUsername}` : "—"}
-                </dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">
-                  Harga ({quantityValid ? `${quantity}×` : "—"})
-                </dt>
-                <dd className="font-bold">{formatIdr(price)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">
-                  Biaya {method ? method.label : "layanan"}
-                </dt>
-                <dd className="font-bold">
-                  {method ? formatIdr(fee) : "Pilih metode"}
-                </dd>
-              </div>
-              <div className="dashed-rule" />
-              <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-ink-soft">Total</dt>
-                <dd className="text-xl font-black">{formatIdr(total)}</dd>
-              </div>
-            </dl>
+            <div className="p-5">
+              <dl className="space-y-2.5 font-mono text-[13px]">
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-ink-soft">Paket</dt>
+                  <dd className="font-bold">{formatNumber(packageAmount)} R$</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-ink-soft">Jumlah beli</dt>
+                  <dd className="font-bold">
+                    {quantityValid ? `× ${formatNumber(quantity)}` : "—"}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-ink-soft">Total Robux</dt>
+                  <dd className="font-bold">
+                    {amountValid ? `${formatNumber(amount)} R$` : "—"}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-ink-soft">Akun</dt>
+                  <dd className="truncate font-bold">
+                    {cleanUsername ? `@${cleanUsername}` : "—"}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-ink-soft">
+                    Harga ({quantityValid ? `${quantity}×` : "—"})
+                  </dt>
+                  <dd className="font-bold">{formatIdr(price)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-ink-soft">
+                    Biaya {method ? method.label : "layanan"}
+                  </dt>
+                  <dd className="font-bold">
+                    {method ? formatIdr(fee) : "Pilih metode"}
+                  </dd>
+                </div>
+              </dl>
 
-            <div className="mt-5 border-2 border-line bg-acid p-3">
-              <p className="text-sm font-bold leading-snug">
-                Robux dikirim ke username{" "}
-                <span className="font-mono">
-                  {cleanUsername ? `@${cleanUsername}` : "kamu"}
-                </span>
-                .
-              </p>
-              <p className="mt-1 text-xs leading-relaxed">
-                Pastikan username benar. Salah username berarti Robux nyasar.
-              </p>
-            </div>
+              <div className="mt-4 flex items-baseline justify-between gap-4 rounded-xl border border-acid/40 bg-acid/10 px-4 py-3">
+                <dt className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                  Total
+                </dt>
+                <dd className="font-mono text-2xl font-black text-acid">
+                  {formatIdr(total)}
+                </dd>
+              </div>
 
-            <p className="mt-4 text-[11px] leading-relaxed text-ink-soft">
-              Butuh bantuan sebelum bayar?{" "}
-              <a
-                href={siteConfig.whatsappGroupUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="link-underline font-semibold"
+              <button
+                type="button"
+                onClick={copySummary}
+                className="btn btn-ghost btn-sm mt-3 w-full"
+                disabled={!amountValid}
               >
-                Masuk grup WhatsApp
-              </a>
-            </p>
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-acid" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {copied ? "Ringkasan disalin" : "Salin ringkasan"}
+              </button>
+
+              <div className="mt-4 rounded-xl border border-line/70 bg-paper/50 p-3.5">
+                <p className="text-sm font-bold leading-snug">
+                  Robux dikirim ke username{" "}
+                  <span className="font-mono">
+                    {cleanUsername ? `@${cleanUsername}` : "kamu"}
+                  </span>
+                  .
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                  Pastikan username benar. Salah username berarti Robux nyasar.
+                </p>
+              </div>
+
+              <p className="mt-4 text-[11px] leading-relaxed text-ink-soft">
+                Butuh bantuan sebelum bayar?{" "}
+                <a
+                  href={siteConfig.whatsappGroupUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-underline inline-flex items-center gap-1 font-semibold text-ink"
+                >
+                  <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                  Masuk grup WhatsApp
+                </a>
+              </p>
+            </div>
           </div>
         </aside>
       </form>

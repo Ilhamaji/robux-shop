@@ -17,8 +17,8 @@ export const metadata: Metadata = {
 function PanelSkeleton() {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_360px]" aria-hidden="true">
-      <div className="ticket h-[520px] animate-pulse bg-surface" />
-      <div className="panel h-56 animate-pulse bg-surface" />
+      <div className="h-[520px] animate-pulse rounded-[var(--radius-card)] border border-line/70 bg-surface/60" />
+      <div className="panel h-56 animate-pulse" />
     </div>
   );
 }
@@ -26,7 +26,9 @@ function PanelSkeleton() {
 function InvoiceNotFound({ invoice }: { invoice: string }) {
   return (
     <div className="panel mx-auto max-w-xl p-6 sm:p-8">
-      <span className="stamp inline-block text-danger">Tidak ditemukan</span>
+      <span className="chip border-danger/50 bg-danger/10 text-danger">
+        Tidak ditemukan
+      </span>
       <h1 className="mt-4 text-2xl font-black tracking-tight">
         Pesanan tidak ada.
       </h1>

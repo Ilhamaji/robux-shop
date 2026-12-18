@@ -237,8 +237,8 @@ export function AdminOrders({ orders }: { orders: Order[] }) {
       </div>
 
       <div className="mt-4 hidden overflow-x-auto md:block">
-        <table className="w-full border-2 border-line bg-surface text-left text-sm">
-          <thead className="border-b-2 border-line bg-paper font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
+        <table className="w-full overflow-hidden rounded-2xl border border-line/70 bg-surface text-left text-sm">
+          <thead className="border-b border-line/70 bg-paper/60 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
             <tr>
               <th className="px-3 py-2.5">Invoice</th>
               <th className="px-3 py-2.5">Akun</th>
@@ -249,7 +249,7 @@ export function AdminOrders({ orders }: { orders: Order[] }) {
               <th className="px-3 py-2.5">Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y-2 divide-line/10">
+          <tbody className="divide-y divide-line/70">
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-3 py-6 text-center text-ink-soft">

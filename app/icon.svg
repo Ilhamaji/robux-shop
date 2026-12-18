@@ -1,12 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" fill="#c6f24e" />
-  <rect x="2" y="2" width="60" height="60" fill="none" stroke="#14171a" stroke-width="4" />
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d3f96a" />
+      <stop offset="1" stop-color="#a9d92f" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#0b0c10" />
+  <rect x="5" y="5" width="54" height="54" rx="11" fill="url(#g)" />
   <text
     x="32"
     y="45"
-    fill="#14171a"
+    fill="#0b0c10"
     font-family="ui-sans-serif, system-ui, sans-serif"
-    font-size="38"
+    font-size="36"
     font-weight="900"
     text-anchor="middle"
   >R</text>

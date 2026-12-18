@@ -2,10 +2,23 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import {
+  BadgeCheck,
+  Check,
+  CircleAlert,
+  Copy,
+  LoaderCircle,
+  MessageCircle,
+  PartyPopper,
+  ReceiptText,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { saveInvoice } from "@/lib/my-orders";
 import { formatIdr, formatRobux } from "@/lib/pricing";
 import { hasPaid, isFinalStatus, statusMeta } from "@/lib/status";
 import type { PublicOrder, RobloxUser } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 interface OrderReceiptProps {
   initialOrder: PublicOrder;
@@ -135,37 +148,52 @@ export function OrderReceipt({
 
   const toneClass =
     meta.tone === "ok"
-      ? "text-success"
+      ? "border-success/50 bg-success/10 text-success"
       : meta.tone === "fail"
-        ? "text-danger"
-        : "text-ink";
+        ? "border-danger/50 bg-danger/10 text-danger"
+        : "border-acid/50 bg-acid/10 text-acid";
+
+  const statusBanner =
+    meta.tone === "ok"
+      ? "border-acid/50 bg-acid/10"
+      : meta.tone === "fail"
+        ? "border-danger/50 bg-danger/10"
+        : "border-line/70 bg-paper/50";
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_360px] lg:gap-8">
-      <div className="ticket p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-line pb-4">
+      <div className="panel p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line/70 pb-4">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+            <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+              <ReceiptText className="h-3.5 w-3.5" aria-hidden="true" />
               Invoice
             </p>
             <p className="mt-1 font-mono text-lg font-bold tracking-tight">
               {order.invoiceId}
             </p>
           </div>
-          <span className={`stamp ${toneClass}`}>{meta.label}</span>
+          <span className={cn("chip", toneClass)}>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                meta.tone === "ok"
+                  ? "bg-success"
+                  : meta.tone === "fail"
+                    ? "bg-danger"
+                    : "bg-acid",
+              )}
+            />
+            {meta.label}
+          </span>
         </div>
 
-        <div
-          className={`mt-5 border-2 border-line p-4 ${
-            meta.tone === "ok"
-              ? "bg-acid"
-              : meta.tone === "fail"
-                ? "bg-danger/5"
-                : "bg-paper"
-          }`}
-        >
+        <div className={cn("mt-5 rounded-2xl border p-4", statusBanner)}>
           <p className="text-lg font-black tracking-tight">{meta.label}</p>
-          <p className="mt-1 text-sm leading-relaxed">{meta.description}</p>
+          <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+            {meta.description}
+          </p>
 
           {!mockMode && order.status === "pending" && order.paymentUrl && (
             <a
@@ -216,27 +244,32 @@ export function OrderReceipt({
               <div className="flex flex-col items-center">
                 <span
                   aria-hidden="true"
-                  className={`grid h-7 w-7 shrink-0 place-items-center border-2 border-line font-mono text-[11px] font-bold ${
-                    step.done ? "bg-ink text-paper" : "bg-surface text-ink-soft"
-                  }`}
+                  className={cn(
+                    "grid h-8 w-8 shrink-0 place-items-center rounded-full border font-mono text-[11px] font-bold transition-colors",
+                    step.done
+                      ? "border-acid bg-acid text-paper shadow-[0_0_16px_-4px_rgba(198,242,78,0.9)]"
+                      : "border-line/70 bg-paper/60 text-ink-soft",
+                  )}
                 >
-                  {step.done ? "✓" : index + 1}
+                  {step.done ? <Check className="h-4 w-4" /> : index + 1}
                 </span>
                 {index < list.length - 1 && (
                   <span
                     aria-hidden="true"
-                    className={`my-1 w-0.5 flex-1 ${
-                      list[index + 1]?.done ? "bg-ink" : "bg-line/20"
-                    }`}
+                    className={cn(
+                      "my-1 w-0.5 flex-1 rounded-full",
+                      list[index + 1]?.done ? "bg-acid/70" : "bg-line/60",
+                    )}
                     style={{ minHeight: 28 }}
                   />
                 )}
               </div>
               <div className="pb-5">
                 <p
-                  className={`text-sm font-bold ${
-                    step.done ? "text-ink" : "text-ink-soft"
-                  }`}
+                  className={cn(
+                    "text-sm font-bold",
+                    step.done ? "text-ink" : "text-ink-soft",
+                  )}
                 >
                   {step.label}
                 </p>
@@ -248,7 +281,7 @@ export function OrderReceipt({
           ))}
         </ol>
 
-        <dl className="mt-2 space-y-2.5 border-t-2 border-line pt-4 font-mono text-[13px]">
+        <dl className="mt-2 space-y-2.5 border-t border-line/70 pt-4 font-mono text-[13px]">
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-ink-soft">Akun Roblox</dt>
             <dd className="text-right font-bold">
@@ -290,12 +323,16 @@ export function OrderReceipt({
             <dt className="text-ink-soft">Dibuat</dt>
             <dd className="text-right">{formatDate(order.createdAt)}</dd>
           </div>
-          <div className="dashed-rule" />
-          <div className="flex items-baseline justify-between gap-4">
-            <dt className="text-ink-soft">Total</dt>
-            <dd className="text-xl font-black">{formatIdr(order.totalIdr)}</dd>
-          </div>
         </dl>
+
+        <div className="mt-4 flex items-baseline justify-between gap-4 rounded-xl border border-acid/40 bg-acid/10 px-4 py-3">
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+            Total
+          </span>
+          <span className="font-mono text-2xl font-black text-acid">
+            {formatIdr(order.totalIdr)}
+          </span>
+        </div>
 
         <div className="mt-5 flex flex-wrap gap-2">
           <button
@@ -304,6 +341,10 @@ export function OrderReceipt({
             disabled={refreshing}
             className="btn btn-ghost btn-sm"
           >
+            <RefreshCw
+              className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+              aria-hidden="true"
+            />
             {refreshing ? "Memuat…" : "Refresh status"}
           </button>
           <button
@@ -312,9 +353,19 @@ export function OrderReceipt({
             disabled={checking}
             className="btn btn-ghost btn-sm"
           >
+            <Search className="h-3.5 w-3.5" aria-hidden="true" />
             {checking ? "Mengecek…" : "Cek ulang username"}
           </button>
-          <button type="button" onClick={handleCopy} className="btn btn-ghost btn-sm">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="btn btn-ghost btn-sm"
+          >
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-acid" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
             {copied ? "Tersalin" : "Salin invoice"}
           </button>
         </div>
@@ -322,32 +373,54 @@ export function OrderReceipt({
         {checkResult && (
           <div
             aria-live="polite"
-            className={`mt-4 border-2 px-3 py-2.5 text-sm ${
+            className={cn(
+              "mt-4 rounded-xl border px-3.5 py-3 text-sm",
               checkResult.state === "ok"
-                ? "border-line bg-acid"
+                ? "border-acid/50 bg-acid/10"
                 : checkResult.state === "error"
-                  ? "border-danger bg-danger/5 text-danger"
-                  : "border-line bg-paper"
-            }`}
+                  ? "border-danger/50 bg-danger/10 text-danger"
+                  : "border-line/70 bg-paper/50 text-ink-soft",
+            )}
           >
-            {checkResult.state === "loading" && "Mengecek ulang ke sistem Roblox…"}
+            {checkResult.state === "loading" && (
+              <span className="flex items-center gap-2">
+                <LoaderCircle
+                  className="h-4 w-4 animate-spin text-acid"
+                  aria-hidden="true"
+                />
+                Mengecek ulang ke sistem Roblox…
+              </span>
+            )}
             {checkResult.state === "ok" && (
               <>
-                <span className="font-bold">
+                <span className="flex items-center gap-2 font-bold">
+                  <BadgeCheck className="h-4 w-4 text-acid" aria-hidden="true" />
                   Username sesuai: @{checkResult.user.name}
                 </span>
-                <span className="mt-0.5 block font-mono text-[11px]">
+                <span className="mt-1 block font-mono text-[11px] text-ink-soft">
                   Display name {checkResult.user.displayName} · User ID{" "}
                   {checkResult.user.id}
                 </span>
               </>
             )}
-            {checkResult.state === "error" && checkResult.message}
+            {checkResult.state === "error" && (
+              <span className="flex items-start gap-2">
+                <CircleAlert
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
+                {checkResult.message}
+              </span>
+            )}
           </div>
         )}
 
         {error && (
-          <p role="alert" className="mt-4 border-2 border-danger bg-danger/5 px-3 py-2 text-sm text-danger">
+          <p
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-xl border border-danger/60 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+          >
+            <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             {error}
           </p>
         )}
@@ -355,14 +428,15 @@ export function OrderReceipt({
 
       <aside className="space-y-4 lg:sticky lg:top-24">
         {paid ? (
-          <div className="border-2 border-line bg-ink p-5 text-paper">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-paper/60">
+          <div className="aurora noise relative overflow-hidden rounded-[var(--radius-card)] border border-acid/50 bg-surface p-5 shadow-[0_24px_60px_-30px_rgba(198,242,78,0.7)]">
+            <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-acid">
+              <PartyPopper className="h-3.5 w-3.5" aria-hidden="true" />
               Grup WhatsApp
             </p>
             <h2 className="mt-2 text-xl font-black tracking-tight">
               Pembayaran diterima. Gabung grup.
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-paper/75">
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
               Info pengiriman, komplain, dan bantuan order semuanya lewat grup.
               Sertakan invoice saat chat.
             </p>
@@ -370,14 +444,16 @@ export function OrderReceipt({
               href={whatsappGroupUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn btn-acid mt-4 w-full"
+              className="btn btn-primary mt-4 w-full"
             >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
               Gabung grup WhatsApp
             </a>
           </div>
         ) : (
           <div className="panel p-5">
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+            <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
               Setelah bayar
             </p>
             <h2 className="mt-2 text-lg font-bold tracking-tight">
