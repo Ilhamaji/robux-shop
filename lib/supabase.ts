@@ -3,6 +3,17 @@ const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
 export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 
+// Key Supabase selalu JWT lama (eyJ...) atau secret/publishable key baru.
+// Kalau tidak, biasanya yang tertempel key layanan lain (mis. Midtrans).
+const SUPABASE_KEY_PREFIX = /^(eyJ|sb_secret_|sb_publishable_)/;
+
+if (SUPABASE_KEY && !SUPABASE_KEY_PREFIX.test(SUPABASE_KEY)) {
+  console.warn(
+    "[supabase] SUPABASE_SERVICE_ROLE_KEY tidak terlihat seperti key Supabase. " +
+      "Ambil di Project Settings > API Keys (sb_secret_... atau eyJ...).",
+  );
+}
+
 async function supabaseRequest<T>(
   path: string,
   init: RequestInit & { headers?: Record<string, string> } = {},
