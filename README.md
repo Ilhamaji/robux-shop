@@ -1,36 +1,147 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Robux Shop — Robux via Username
 
-## Getting Started
+Toko Robux satu halaman: pilih paket, isi username Roblox, bayar lewat Midtrans, lalu pantau status pengiriman. Setelah pembayaran diterima, link grup WhatsApp muncul otomatis di halaman pesanan.
 
-First, run the development server:
+Referensi alur: Mayoblox. Desain, struktur data, dan kode ditulis ulang dari nol (bukan salinan).
+
+## Fitur
+
+- **Langsung pilih produk** — 8 paket Robux + jumlah custom (kelipatan 5, min. 20).
+- **Checkout tanpa password** — hanya username Roblox, WhatsApp, dan email opsional.
+- **Auto-check username** — validasi ke API publik Roblox saat mengetik: akun ada, bukan banned, avatar, display name, dan umur akun. Server mengecek ulang sebelum order dibuat.
+- **Pembayaran otomatis** — Midtrans Snap: QRIS, GoPay, ShopeePay, VA bank. Harga dihitung ulang di server.
+- **Status pesanan live** — halaman invoice dengan polling, timeline pembayaran → pengiriman, dan fallback sync ke API Midtrans kalau webhook telat.
+- **Grup WhatsApp setelah bayar** — CTA grup muncul begitu status `paid`.
+- **Admin ringkas** — `/admin` untuk menandai lunas, terkirim, atau batal.
+- **Supabase-ready** — order disimpan di Postgres via REST. Tanpa env Supabase, otomatis pakai penyimpanan memori untuk demo.
+- **Mode demo** — tanpa Midtrans, halaman pesanan punya tombol "Simulasikan pembayaran".
+
+## Stack
+
+- Next.js 16 (App Router, Cache Components, Turbopack)
+- React 19 + Tailwind CSS 4
+- Supabase (Postgres, service role dari server)
+- Midtrans Snap
+- Firebase App Hosting untuk deploy
+
+## Setup lokal
 
 ```bash
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Tanpa mengisi env apa pun, aplikasi jalan dalam mode demo:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Order disimpan di memori proses (hilang saat server restart).
+- Pembayaran disimulasikan lewat tombol di halaman pesanan.
+- Admin login dengan token `dev-admin` di `/admin`.
 
-## Learn More
+## Environment variables
 
-To learn more about Next.js, take a look at the following resources:
+| Variable | Wajib | Keterangan |
+| --- | --- | --- |
+| `NEXT_PUBLIC_BRAND_NAME` | ya | Nama toko. |
+| `NEXT_PUBLIC_SITE_URL` | ya (prod) | URL publik, dipakai untuk redirect Midtrans dan sitemap. |
+| `NEXT_PUBLIC_ROBUX_RATE_IDR` | ya | Harga per 1 Robux. Default `145`. |
+| `NEXT_PUBLIC_WHATSAPP_GROUP_URL` | ya | Link grup yang dibagikan setelah bayar. |
+| `NEXT_PUBLIC_SUPPORT_WHATSAPP` | tidak | Nomor admin format `62...`. |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | tidak | Email kontak di footer. |
+| `MIDTRANS_SERVER_KEY` | prod | Server key Midtrans. Kosong = mode demo. |
+| `MIDTRANS_IS_PRODUCTION` | prod | `true` untuk produksi. |
+| `MIDTRANS_ENABLED_PAYMENTS` | tidak | Daftar metode, pisah koma. |
+| `SUPABASE_URL` | prod | URL project Supabase. |
+| `SUPABASE_SERVICE_ROLE_KEY` | prod | Service role key. **Jangan** pakai anon key. |
+| `ADMIN_TOKEN` | prod | Token login `/admin`. Di dev default `dev-admin`. |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Supabase
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Buat project Supabase.
+2. Buka **SQL Editor**, jalankan isi [`supabase/schema.sql`](supabase/schema.sql).
+3. Isi `SUPABASE_URL` dan `SUPABASE_SERVICE_ROLE_KEY` di env server.
+4. RLS aktif tanpa policy publik — tabel hanya bisa diakses lewat service role dari server.
 
-## Deploy on Vercel
+## Midtrans
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Daftar di [Midtrans](https://midtrans.com), ambil **Server Key** sandbox.
+2. Isi `MIDTRANS_SERVER_KEY` dan biarkan `MIDTRANS_IS_PRODUCTION=false` untuk uji coba.
+3. Di dashboard Midtrans, set **Payment Notification URL** ke:
+   ```
+   https://DOMAIN-ANDA/api/webhooks/midtrans
+   ```
+4. Redirect setelah bayar diarahkan ke `/order/{invoice}` lewat `callbacks.finish`.
+5. Signature webhook diverifikasi SHA-512 (`order_id + status_code + gross_amount + server_key`), nominal dicek ulang terhadap harga order.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Metode pembayaran diatur lewat `MIDTRANS_ENABLED_PAYMENTS`. Default: `other_qris,gopay,shopeepay,bca_va,bni_va,bri_va,permata_va,echannel`.
+
+## Alur order
+
+1. `POST /api/orders` memvalidasi input, mengecek username ke Roblox, menghitung harga, menyimpan order `pending`, lalu membuat transaksi Snap.
+2. Pembeli diarahkan ke halaman pembayaran Midtrans.
+3. Webhook `POST /api/webhooks/midtrans` mengubah status menjadi `paid` / `expired` / dsb.
+4. Halaman `/order/{invoice}` polling `GET /api/orders/{invoice}/status`. Kalau webhook telat, status di-sync langsung dari API Midtrans.
+5. Link grup WhatsApp tampil saat status sudah `paid`.
+6. Admin menandai `delivered` dari `/admin`, status langsung berubah di halaman pembeli.
+
+## Auto-check Roblox
+
+Dipakai API publik tanpa cookie:
+
+- `POST https://users.roblox.com/v1/usernames/users` — username → UserID.
+- `GET https://users.roblox.com/v1/users/{id}` — tanggal daftar, status banned.
+- `GET https://thumbnails.roblox.com/v1/users/avatar-headshot` — avatar.
+
+Batasan: API publik tidak bisa memastikan Robux sudah masuk ke akun. Status pengiriman tetap ditandai admin. Kalau nanti ingin auto-check pembelian gamepass, perlu akun seller + cookie `.ROBLOSECURITY` di server dan perubahan alur delivery.
+
+## Admin
+
+- `/admin` — daftar order terbaru, filter status, tombol lunas/terkirim/batal.
+- Login memakai `ADMIN_TOKEN`; cookie berisi hash token (bukan token mentah), `httpOnly`, 12 jam.
+- Endpoint terlindungi: `PATCH /api/admin/orders/{invoice}`.
+
+## Deploy ke Firebase
+
+Next.js butuh SSR untuk checkout dan webhook, jadi gunakan **Firebase App Hosting**, bukan Hosting statis.
+
+```bash
+npm i -g firebase-tools
+firebase login
+firebase init apphosting
+firebase apphosting:secrets:set MIDTRANS_SERVER_KEY
+firebase apphosting:secrets:set SUPABASE_URL
+firebase apphosting:secrets:set SUPABASE_SERVICE_ROLE_KEY
+firebase apphosting:secrets:set ADMIN_TOKEN
+```
+
+`apphosting.yaml` sudah berisi konfigurasi env. Ganti domain dan link grup WA di file itu sebelum deploy. Setelah deploy, daftarkan URL webhook Midtrans ke domain produksi.
+
+## Struktur
+
+```
+app/
+  page.tsx                     Landing + daftar paket
+  checkout/page.tsx            Checkout
+  order/page.tsx               Cari invoice
+  order/[invoice]/page.tsx     Status pesanan
+  admin/page.tsx               Admin order
+  api/orders/route.ts          Buat order + transaksi Snap
+  api/orders/[invoice]/status  Status publik (polling)
+  api/webhooks/midtrans        Webhook pembayaran
+  api/roblox/check             Auto-check username
+  api/admin/*                  Sesi & update status
+components/                    UI (header, footer, form, receipt)
+lib/                           Config, harga, Roblox, Midtrans, store
+supabase/schema.sql            Skema tabel order
+```
+
+## Sebelum go-live
+
+- Ganti `NEXT_PUBLIC_BRAND_NAME`, link grup WhatsApp, nomor admin, dan email.
+- Set `NEXT_PUBLIC_ROBUX_RATE_IDR` sesuai harga jual.
+- Isi `ADMIN_TOKEN` yang kuat; jangan pakai `dev-admin`.
+- Pastikan `MIDTRANS_IS_PRODUCTION=true` dan server key produksi.
+- Jalankan `npm run build` lalu uji satu transaksi sandbox end-to-end.
+- Ganti rate limiter in-memory dengan Redis/Upstash kalau trafik sudah tinggi atau berjalan di banyak instance.

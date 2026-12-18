@@ -1,0 +1,64 @@
+# Firebase App Hosting — Next.js SSR + server actions/route handlers.
+# Firebase Hosting statis tidak cukup karena checkout butuh server & webhook.
+# Deploy: firebase init apphosting, lalu hubungkan repo GitHub ini.
+
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  minInstances: 0
+  maxInstances: 2
+  concurrency: 80
+
+env:
+  - variable: NEXT_PUBLIC_BRAND_NAME
+    value: Robuxin
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://GANTI-DOMAIN-ANDA.com
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_ROBUX_RATE_IDR
+    value: "145"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_WHATSAPP_GROUP_URL
+    value: https://chat.whatsapp.com/GANTI-LINK-GRUP-INI
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_SUPPORT_WHATSAPP
+    value: "6281234567890"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_CONTACT_EMAIL
+    value: halo@example.com
+    availability:
+      - BUILD
+      - RUNTIME
+
+  # Secret: buat dulu dengan `firebase apphosting:secrets:set NAMA_SECRET`
+  - variable: MIDTRANS_SERVER_KEY
+    secret: MIDTRANS_SERVER_KEY
+    availability:
+      - RUNTIME
+  - variable: MIDTRANS_IS_PRODUCTION
+    value: "true"
+    availability:
+      - RUNTIME
+  - variable: SUPABASE_URL
+    secret: SUPABASE_URL
+    availability:
+      - RUNTIME
+  - variable: SUPABASE_SERVICE_ROLE_KEY
+    secret: SUPABASE_SERVICE_ROLE_KEY
+    availability:
+      - RUNTIME
+  - variable: ADMIN_TOKEN
+    secret: ADMIN_TOKEN
+    availability:
+      - RUNTIME

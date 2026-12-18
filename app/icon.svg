@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" fill="#c6f24e" />
+  <rect x="2" y="2" width="60" height="60" fill="none" stroke="#14171a" stroke-width="4" />
+  <text
+    x="32"
+    y="45"
+    fill="#14171a"
+    font-family="ui-sans-serif, system-ui, sans-serif"
+    font-size="38"
+    font-weight="900"
+    text-anchor="middle"
+  >R</text>
+</svg>
