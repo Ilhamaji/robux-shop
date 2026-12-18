@@ -55,6 +55,7 @@ export function CheckoutForm({ initialAmount }: CheckoutFormProps) {
   const [whatsapp, setWhatsapp] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [check, setCheck] = useState<CheckState>({ status: "idle" });
+  const [attempt, setAttempt] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const sequence = useRef(0);
@@ -68,35 +69,39 @@ export function CheckoutForm({ initialAmount }: CheckoutFormProps) {
     if (cleanUsername.length < 3) return;
 
     const current = ++sequence.current;
-    const timer = setTimeout(async () => {
-      setCheck({ status: "checking" });
-      try {
-        const response = await fetch(
-          `/api/roblox/check?username=${encodeURIComponent(cleanUsername)}`,
-        );
-        const data = await response.json();
-        if (sequence.current !== current) return;
+    const timer = setTimeout(
+      async () => {
+        setCheck({ status: "checking" });
+        try {
+          const response = await fetch(
+            `/api/roblox/check?username=${encodeURIComponent(cleanUsername)}`,
+          );
+          const data = await response.json();
+          if (sequence.current !== current) return;
 
-        if (data.ok) {
-          setCheck({ status: "ok", user: data.user as RobloxUser });
-        } else {
+          if (data.ok) {
+            setCheck({ status: "ok", user: data.user as RobloxUser });
+          } else {
+            setCheck({
+              status: "error",
+              message: data.message ?? "Username tidak bisa dicek.",
+              reason: data.reason,
+            });
+          }
+        } catch {
+          if (sequence.current !== current) return;
           setCheck({
             status: "error",
-            message: data.message ?? "Username tidak bisa dicek.",
-            reason: data.reason,
+            message: "Gagal menghubungi server. Coba lagi.",
+            reason: "unavailable",
           });
         }
-      } catch {
-        if (sequence.current !== current) return;
-        setCheck({
-          status: "error",
-          message: "Gagal menghubungi server. Coba lagi.",
-        });
-      }
-    }, 650);
+      },
+      attempt > 0 ? 0 : 650,
+    );
 
     return () => clearTimeout(timer);
-  }, [cleanUsername]);
+  }, [cleanUsername, attempt]);
 
   const canSubmit =
     amountValid &&
@@ -178,6 +183,7 @@ export function CheckoutForm({ initialAmount }: CheckoutFormProps) {
             onChange={(event) => {
               setUsername(event.target.value);
               setCheck({ status: "idle" });
+              setAttempt(0);
             }}
             placeholder="builderman"
             aria-invalid={check.status === "error"}
@@ -233,9 +239,27 @@ export function CheckoutForm({ initialAmount }: CheckoutFormProps) {
             )}
 
             {check.status === "error" && (
-              <p className="border-2 border-danger bg-danger/5 px-3 py-2 text-sm text-danger">
-                {check.message}
-              </p>
+              <div
+                className={`border-2 px-3 py-2.5 text-sm ${
+                  check.reason === "unavailable"
+                    ? "border-line bg-paper text-ink"
+                    : "border-danger bg-danger/5 text-danger"
+                }`}
+              >
+                <p>{check.message}</p>
+                {check.reason === "unavailable" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheck({ status: "checking" });
+                      setAttempt((value) => value + 1);
+                    }}
+                    className="btn btn-ghost btn-sm mt-2"
+                  >
+                    Coba cek lagi
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </section>
