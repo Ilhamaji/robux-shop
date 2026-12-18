@@ -368,6 +368,9 @@ export function OrderFlow() {
           <section className="panel p-5 sm:p-6">
             <StepHeader number="02" title="Pembayaran" hint="Otomatis lewat Midtrans" />
 
+            <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ink-soft">
+              Metode tersedia:
+            </p>
             <ul className="flex flex-wrap gap-2">
               {paymentChips.map((method) => (
                 <li key={method} className="chip bg-paper">
